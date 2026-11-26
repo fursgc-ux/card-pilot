@@ -24,9 +24,9 @@ export default function CardHighlight({ card }: Props) {
 
   return (
     <section className="surface divide-y divide-slate-100 px-4">
-      <div className="flex items-baseline justify-between gap-2 py-3.5">
+      <div className="flex items-baseline justify-between gap-2 py-2.5">
         <p className="min-w-0 truncate">
-          <span className="text-base font-semibold">{card.name}</span>
+          <span className="text-[15px] font-semibold">{card.name}</span>
           <span className="ml-2 text-xs text-slate-500">{card.bank}</span>
         </p>
         {card.kind === "debit" && (
@@ -36,7 +36,7 @@ export default function CardHighlight({ card }: Props) {
         )}
       </div>
 
-      <div className="flex items-center justify-between gap-3 py-3.5 text-sm">
+      <div className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
         <span className="shrink-0 text-slate-500">本月参与活动</span>
         {campaign ? (
           <span className="flex min-w-0 items-center gap-1.5">
@@ -50,15 +50,15 @@ export default function CardHighlight({ card }: Props) {
         )}
       </div>
 
-      <div className="py-3.5 text-sm">
+      <div className="py-2.5 text-[13px]">
         <div className="flex items-baseline justify-between">
           <span className="text-slate-500">本月返现</span>
           {earned ? (
             <span className="font-semibold text-emerald-600">
-              成功获得 <span className="text-lg tabular-nums">{formatMoney(card.savedThisMonth)}</span>
+              成功获得 <span className="text-base tabular-nums">{formatMoney(card.savedThisMonth)}</span>
             </span>
           ) : (
-            <span className="text-lg font-semibold tabular-nums text-slate-300">
+            <span className="text-base font-semibold tabular-nums text-slate-300">
               {formatMoney(card.savedThisMonth)}
             </span>
           )}

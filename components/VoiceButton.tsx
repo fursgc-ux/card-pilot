@@ -84,8 +84,8 @@ export default function VoiceButton({ onTranscript, onListeningChange }: Props) 
       disabled={!supported}
       aria-label={listening ? "停止语音输入" : "语音输入"}
       title={supported ? "语音输入" : "当前浏览器不支持语音输入，可以用键盘上的麦克风"}
-      className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${
-        listening ? "animate-pulse bg-red-500 text-white" : "bg-slate-100 text-slate-700"
+      className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
+        listening ? "animate-pulse bg-red-500 text-white" : "text-slate-700 active:bg-slate-100"
       } disabled:opacity-40`}
     >
       <svg viewBox="0 0 24 24" className="h-5 w-5" fill="none" stroke="currentColor" strokeWidth="2">

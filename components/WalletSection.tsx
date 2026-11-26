@@ -31,7 +31,7 @@ export default function WalletSection({ cards, defaultActiveCardId, expectedCash
   const activeCard = cards[activeIndex] ?? cards[0];
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-3">
       <OverviewCard saved={totalSaved} expectedCashback={expectedCashback} />
       <CardCarousel cards={cards} activeIndex={activeIndex} onActiveChange={setActiveIndex} />
       {activeCard && <CardHighlight card={activeCard} />}
