@@ -1,0 +1,35 @@
+# 依赖
+node_modules/
+.pnp
+.pnp.*
+
+# Next.js 构建产物
+.next/
+out/
+build/
+
+# 环境变量与密钥：绝不提交
+.env
+.env.*
+!.env.example
+
+# 私有数据：真实交易、短信、账单截图只放本地
+data/private/
+uploads/
+*.local.json
+
+# 日志与系统文件
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+.DS_Store
+*.pem
+
+# 部署与编辑器
+.vercel
+.idea/
+.vscode/
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts

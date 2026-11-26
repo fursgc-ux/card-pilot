@@ -1,0 +1,62 @@
+// Mock 阶段的假数据：只用来验证页面和交互，数字都是示例，不代表真实活动。
+
+import type { Money } from "@/lib/money";
+import type { BigPurchaseAnswer, DailyAnswer } from "@/lib/types";
+
+// 本月总共已省 = 各卡本月已省之和，在 WalletSection 里计算
+export const overview: { expectedCashback: Money } = {
+  expectedCashback: { amount: 15620, currency: "CNY" },
+};
+
+export const examplePrompts: string[] = ["Coles 58 澳元", "想买 iPhone 17"];
+
+export const mockDailyAnswer: DailyAnswer = {
+  kind: "daily",
+  merchant: "Coles",
+  merchantCategory: "超市",
+  spend: { amount: 5800, currency: "AUD" },
+  card: "建行畅享留学白金卡",
+  network: "Visa",
+  paymentMethod: "Apple Pay",
+  expectedSaving: { amount: 1363, currency: "CNY" },
+  savingNote: "餐饮商超 5% 返现",
+  remainingQuota: { amount: 7274, currency: "CNY" },
+  quotaCap: { amount: 10000, currency: "CNY" },
+  notes: ["Coles 属于超市类商户，在活动范围内", "本卡境外消费免货币转换费"],
+  alternative: {
+    card: "工行环球旅行 Plus 金卡",
+    paymentMethod: "Apple Pay",
+    expectedSaving: { amount: 545, currency: "CNY" },
+    reason: "境外通用 2% 返现，但本月活动尚未报名",
+  },
+};
+
+export const mockBigPurchaseAnswer: BigPurchaseAnswer = {
+  kind: "big_purchase",
+  item: "iPhone 17",
+  cardBenefits: [
+    {
+      title: "工行环球旅行 Plus 金卡 · 境外 2% 返现",
+      detail: "适用于这笔消费；付款前需要先在工行 App 报名",
+    },
+    {
+      title: "建行畅享留学白金卡 · 餐饮商超 5%",
+      detail: "电子产品不在活动范围内，这笔不适用",
+    },
+  ],
+  externalDeals: [
+    {
+      title: "教育优惠",
+      detail: "部分渠道对在校学生有折扣，需要核实当前政策",
+    },
+    {
+      title: "零售商价格匹配",
+      detail: "部分零售商承诺比竞争对手更低的价格，需要核实条款",
+    },
+  ],
+  plan: [
+    "先在工行 App 报名境外返现活动",
+    "选择有教育优惠或价格匹配的渠道购买",
+    "用工行环球旅行 Plus 金卡通过 Apple Pay 付款",
+  ],
+};
