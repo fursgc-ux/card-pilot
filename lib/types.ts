@@ -97,3 +97,32 @@ export interface ChatMessage {
   text?: string;
   answer?: Answer;
 }
+
+// ===== 返现核对 =====
+
+// 账单上的一笔和交易记录对比的结果：
+// match 一致 / mismatch 返现对不上 / missing_record 账单里有、交易记录里没有（漏记）
+export type MatchResult = "match" | "mismatch" | "missing_record";
+
+// 用户对需要确认的那几笔做的选择
+// not_yet 返现还没到账 / out_of_scope 这家不在活动范围 / add 补进交易记录 / ignore 忽略
+export type ReconcileDecision = "not_yet" | "out_of_scope" | "add" | "ignore";
+
+export interface ReconcileItem {
+  id: string;
+  date: string;
+  merchant: string;
+  spend: Money;
+  expectedCashback: Money | null; // 记录里预测的返现；漏记的交易没有预测
+  actualCashback: Money; // 账单上实际返的钱
+  result: MatchResult;
+  note: string; // 原因推测或补充说明
+}
+
+// 一次核对报告：截图识别出的字段 + 匹配结果。截图本身不保存
+export interface ReconcileReport {
+  cardId: string;
+  period: string; // 账单月份，如 2026-11
+  campaignTitle: string;
+  items: ReconcileItem[];
+}

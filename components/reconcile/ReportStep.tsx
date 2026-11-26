@@ -1,0 +1,111 @@
+import { faceOf } from "@/data/mock/card-faces";
+import { cardById } from "@/data/mock/cards";
+import { formatMoney } from "@/lib/money";
+import { allDecided, needsConfirm, summarize } from "@/lib/reconcile";
+import type { ReconcileDecision, ReconcileReport } from "@/lib/types";
+import CardThumb from "../cards/CardThumb";
+import ConfirmItem from "./ConfirmItem";
+
+interface Props {
+  report: ReconcileReport;
+  decisions: Record<string, ReconcileDecision>;
+  onDecide: (itemId: string, decision: ReconcileDecision) => void;
+  onConfirm: () => void;
+  onRestart: () => void;
+}
+
+// 第三步：核对报告。一致的自动通过，对不上的列在最前面让用户确认
+export default function ReportStep({ report, decisions, onDecide, onConfirm, onRestart }: Props) {
+  const card = cardById(report.cardId);
+  const summary = summarize(report);
+  const toConfirm = report.items.filter(needsConfirm);
+  const matched = report.items.filter((item) => !needsConfirm(item));
+  const ready = allDecided(report, decisions);
+
+  return (
+    <>
+      <section className="surface p-4">
+        <div className="flex items-center gap-3">
+          <CardThumb face={faceOf(report.cardId)} network={card?.network ?? ""} />
+          <div className="min-w-0">
+            <p className="truncate text-[15px] font-semibold">{card?.name}</p>
+            <p className="text-xs text-slate-500">
+              {report.period} 账单 · 识别到 {summary.total} 笔
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 grid grid-cols-2 divide-x divide-slate-100 border-t border-slate-100 pt-3">
+          <div className="pr-3">
+            <p className="text-[11px] text-slate-500">预计返现</p>
+            <p className="mt-0.5 text-xl font-semibold tracking-tight tabular-nums">{formatMoney(summary.expected)}</p>
+          </div>
+          <div className="pl-4">
+            <p className="text-[11px] text-slate-500">账单实际到账</p>
+            <p className="mt-0.5 text-xl font-semibold tracking-tight tabular-nums">{formatMoney(summary.actual)}</p>
+          </div>
+        </div>
+        <p className="mt-3 text-xs text-slate-500">
+          <span className="text-emerald-600">{summary.matched} 笔一致</span>
+          {summary.toConfirm > 0 && <span className="text-red-500"> · {summary.toConfirm} 笔需要你确认</span>}
+        </p>
+      </section>
+
+      {toConfirm.length > 0 && (
+        <section>
+          <h2 className="mb-2 px-1 text-[15px] font-semibold">
+            需要你确认 <span className="font-normal text-slate-400">{toConfirm.length}</span>
+          </h2>
+          <ul className="surface divide-y divide-slate-100 px-4">
+            {toConfirm.map((item) => (
+              <ConfirmItem
+                key={item.id}
+                item={item}
+                decision={decisions[item.id]}
+                onDecide={(decision) => onDecide(item.id, decision)}
+              />
+            ))}
+          </ul>
+        </section>
+      )}
+
+      <section>
+        <h2 className="mb-2 px-1 text-[15px] font-semibold">
+          一致 <span className="font-normal text-slate-400">{matched.length}</span>
+        </h2>
+        <ul className="surface divide-y divide-slate-100 px-4">
+          {matched.map((item) => (
+            <li key={item.id} className="py-3">
+              <div className="flex items-baseline justify-between gap-2">
+                <p className="truncate text-sm font-medium text-slate-900">{item.merchant}</p>
+                <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(item.spend)}</p>
+              </div>
+              <div className="mt-0.5 flex items-center justify-between gap-2 text-xs">
+                <p className="truncate text-slate-500">
+                  {item.date}
+                  {item.note && ` · ${item.note}`}
+                </p>
+                <p className={`shrink-0 ${item.actualCashback.amount > 0 ? "text-emerald-600" : "text-slate-400"}`}>
+                  返 {formatMoney(item.actualCashback)} ✓
+                </p>
+              </div>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <div className="space-y-2">
+        <button
+          type="button"
+          onClick={onConfirm}
+          disabled={!ready}
+          className="w-full rounded-full bg-slate-900 py-3 text-sm font-medium text-white disabled:bg-slate-300"
+        >
+          {ready ? "确认核对结果" : "先选好上面每一笔的情况"}
+        </button>
+        <button type="button" onClick={onRestart} className="w-full py-1 text-xs text-slate-500">
+          识别有误？重新上传
+        </button>
+      </div>
+    </>
+  );
+}
