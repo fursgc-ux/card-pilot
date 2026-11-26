@@ -36,6 +36,28 @@ export interface BigPurchaseAnswer {
 
 export type Answer = DailyAnswer | BigPurchaseAnswer;
 
+// 卡库里的一张卡（只记卡片产品信息，不涉及任何个人卡号）
+export interface CardProduct {
+  id: string;
+  bank: string;
+  name: string;
+  network: "Visa" | "Mastercard" | "银联" | "运通";
+  currencyType: string; // 如"多币种"或"单一外币（澳元）"
+}
+
+// 一张卡上的一个活动。卡和活动分开存：一张卡可以有多个活动
+export interface Campaign {
+  id: string;
+  cardId: string;
+  title: string;
+  summary: string; // 比例、门槛、上限的简要说明
+  needEnroll: boolean;
+  startDate: string;
+  endDate: string;
+  sourceType: "官方" | "社区";
+  verifiedAt: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
