@@ -12,7 +12,7 @@ interface Props {
 export default function UploadStep({ onStart, cardIds, defaultCardId }: Props) {
   return (
     <>
-      <section className="surface px-5 py-6 text-center">
+      <section className="surface p-6 text-center">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-700">
           <svg
             viewBox="0 0 24 24"

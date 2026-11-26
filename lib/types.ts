@@ -9,6 +9,7 @@ export interface DailyAnswer {
   merchant: string;
   merchantCategory: string;
   spend: Money;
+  cardId: string; // 推荐的卡（卡库 id），页面用它显示小卡面
   card: string;
   network: string;
   paymentMethod: string;
@@ -18,6 +19,7 @@ export interface DailyAnswer {
   quotaCap: Money;
   notes: string[];
   alternative: {
+    cardId: string;
     card: string;
     paymentMethod: string;
     expectedSaving: Money;

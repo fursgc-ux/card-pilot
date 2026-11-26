@@ -45,26 +45,17 @@ const TABS: { href: string; label: string; icon: ReactNode }[] = [
       </svg>
     ),
   },
-  {
-    href: "/reconcile",
-    label: "核对",
-    icon: (
-      <svg {...ICON_PROPS}>
-        <path d="M6 3.5h12v17l-3-2-3 2-3-2-3 2z" />
-        <path d="m9 11 2 2 4-4" />
-      </svg>
-    ),
-  },
 ];
 
-// 悬浮在底部的胶囊导航栏：离屏幕边缘留一点距离，半透明 + 毛玻璃，下面的内容能隐约透出来
+// 悬浮在底部的胶囊导航栏（助手 / 卡包 / 交易；核对是低频功能，入口在交易页右上角）：离屏幕边缘留一点距离，半透明 + 毛玻璃，下面的内容能隐约透出来
 export default function BottomNav() {
   const pathname = usePathname();
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 px-4 pb-[max(12px,env(safe-area-inset-bottom))]">
-      <ul className="mx-auto grid max-w-md grid-cols-4 gap-1 rounded-full border border-white/70 bg-white/75 p-1.5 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.25)] backdrop-blur-xl">
+    <nav className="fixed inset-x-0 bottom-0 z-30 px-5 pb-[max(12px,env(safe-area-inset-bottom))]">
+      <ul className="mx-auto grid max-w-md grid-cols-3 gap-1 rounded-full border border-white/70 bg-white/75 p-1.5 shadow-[0_10px_30px_-10px_rgba(15,23,42,0.25)] backdrop-blur-xl">
         {TABS.map((tab) => {
-          const active = pathname === tab.href;
+          // 首页只在正好是 / 时高亮；其他栏目连同下面的子页面一起高亮（核对页属于交易）
+          const active = tab.href === "/" ? pathname === "/" : pathname.startsWith(tab.href);
           return (
             <li key={tab.href}>
               <Link

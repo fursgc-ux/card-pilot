@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import SectionTitle from "@/components/SectionTitle";
 
 interface Props {
   applePay: boolean;
@@ -42,12 +43,12 @@ const ITEMS: { key: keyof Props; label: string; hint: string; icon: ReactNode }[
 export default function AutomationStatus(props: Props) {
   return (
     <section>
-      <h2 className="mb-2 px-1 text-[15px] font-semibold">自动记账</h2>
+      <SectionTitle title="自动记账" />
       <ul className="surface divide-y divide-slate-100 px-4">
         {ITEMS.map((item) => {
           const installed = props[item.key];
           return (
-            <li key={item.key} className="flex items-center gap-3 py-3">
+            <li key={item.key} className="flex items-center gap-3 py-3.5">
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-slate-100 text-slate-700">
                 {item.icon}
               </span>

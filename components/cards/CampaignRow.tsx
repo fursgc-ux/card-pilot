@@ -10,7 +10,7 @@ interface Props {
 // 一条活动：左边是活动内容和来源，右边是报名开关
 export default function CampaignRow({ campaign, enrolled, onToggle }: Props) {
   return (
-    <li className="flex items-start justify-between gap-3 py-3">
+    <li className="flex items-start justify-between gap-3 py-3.5">
       <div className="min-w-0">
         <p className="text-sm font-medium text-slate-900">{campaign.title}</p>
         <p className="mt-0.5 text-xs text-slate-500">{campaign.summary}</p>

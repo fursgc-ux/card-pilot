@@ -41,7 +41,7 @@ export default function TransactionList({ items }: Props) {
       {items.map((tx) => {
         const card = cardById(tx.cardId);
         return (
-          <li key={tx.id} className="flex gap-3 py-3">
+          <li key={tx.id} className="flex gap-3 py-3.5">
             <div className="pt-0.5">
               <CardThumb face={faceOf(tx.cardId)} network={card?.network ?? ""} />
             </div>

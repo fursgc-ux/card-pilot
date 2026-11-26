@@ -13,7 +13,7 @@ const STEPS = [
 // 第二步：识别和匹配中（Mock 阶段用定时器模拟）
 export default function AnalyzingStep({ sourceLabel, step }: Props) {
   return (
-    <section className="surface p-5">
+    <section className="surface p-4">
       <p className="text-base font-semibold">正在核对…</p>
       <p className="mt-0.5 text-xs text-slate-500">{sourceLabel}</p>
       <ol className="mt-5 space-y-4">

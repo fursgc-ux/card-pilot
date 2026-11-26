@@ -56,7 +56,7 @@ export default function ConfirmItem({ item, decision, onDecide }: Props) {
               type="button"
               aria-pressed={selected}
               onClick={() => onDecide(option.value)}
-              className={`rounded-full py-2 text-xs font-medium transition-colors ${
+              className={`rounded-full py-2.5 text-[13px] font-medium transition-colors ${
                 selected ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"
               }`}
             >

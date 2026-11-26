@@ -19,7 +19,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     <html lang="zh-CN" className="h-full antialiased">
       <body className="min-h-full bg-canvas text-slate-900">
         {/* 底部留出导航栏的空间，最后一屏内容不会被悬浮导航栏盖住 */}
-        <div className="mx-auto flex min-h-screen max-w-md flex-col px-4 pb-[var(--nav-space)] pt-4">
+        <div className="mx-auto flex min-h-screen max-w-md flex-col px-5 pb-[var(--nav-space)] pt-6">
           {children}
         </div>
         <BottomNav />

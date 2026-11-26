@@ -5,6 +5,7 @@ import { allDecided, needsConfirm, summarize } from "@/lib/reconcile";
 import type { ReconcileDecision, ReconcileReport } from "@/lib/types";
 import CardThumb from "../cards/CardThumb";
 import ConfirmItem from "./ConfirmItem";
+import SectionTitle from "@/components/SectionTitle";
 
 interface Props {
   report: ReconcileReport;
@@ -52,9 +53,7 @@ export default function ReportStep({ report, decisions, onDecide, onConfirm, onR
 
       {toConfirm.length > 0 && (
         <section>
-          <h2 className="mb-2 px-1 text-[15px] font-semibold">
-            需要你确认 <span className="font-normal text-slate-400">{toConfirm.length}</span>
-          </h2>
+          <SectionTitle title="需要你确认" count={toConfirm.length} />
           <ul className="surface divide-y divide-slate-100 px-4">
             {toConfirm.map((item) => (
               <ConfirmItem
@@ -69,12 +68,10 @@ export default function ReportStep({ report, decisions, onDecide, onConfirm, onR
       )}
 
       <section>
-        <h2 className="mb-2 px-1 text-[15px] font-semibold">
-          一致 <span className="font-normal text-slate-400">{matched.length}</span>
-        </h2>
+        <SectionTitle title="一致" count={matched.length} />
         <ul className="surface divide-y divide-slate-100 px-4">
           {matched.map((item) => (
-            <li key={item.id} className="py-3">
+            <li key={item.id} className="py-3.5">
               <div className="flex items-baseline justify-between gap-2">
                 <p className="truncate text-sm font-medium text-slate-900">{item.merchant}</p>
                 <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(item.spend)}</p>

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { commonLastStep, guideForBank } from "@/data/bank-guides";
 import { cardById } from "@/data/mock/cards";
+import SectionTitle from "@/components/SectionTitle";
 
 interface Props {
   // 用户卡包里的卡，按卡包里的顺序。切换按钮完全由它决定：卡包加了卡，这里就多一家银行。
@@ -37,7 +38,7 @@ export default function ScreenshotGuide({ cardIds, defaultCardId }: Props) {
 
   return (
     <section>
-      <h2 className="mb-2 px-1 text-[15px] font-semibold">去哪里截图</h2>
+      <SectionTitle title="去哪里截图" />
       <div className="surface p-4">
         {/* 分段切换：灰色底槽里，选中的那一段是白色胶囊 */}
         <div className="flex rounded-full bg-slate-100 p-1">

@@ -5,6 +5,7 @@ import { faceOf } from "@/data/mock/card-faces";
 import type { Campaign, CardProduct } from "@/lib/types";
 import CardItem from "./CardItem";
 import CardThumb from "./CardThumb";
+import SectionTitle from "@/components/SectionTitle";
 
 interface Props {
   library: CardProduct[];
@@ -37,9 +38,7 @@ export default function CardWallet({ library, campaigns, initialSelectedIds, ini
   return (
     <>
       <section>
-        <h2 className="mb-2 px-1 text-[15px] font-semibold">
-          我的卡 <span className="font-normal text-slate-400">{myCards.length}</span>
-        </h2>
+        <SectionTitle title="我的卡" count={myCards.length} />
         {myCards.length === 0 ? (
           <p className="surface px-4 py-6 text-center text-sm text-slate-500">
             还没有添加卡片，从下面选择你手上的卡
@@ -62,10 +61,10 @@ export default function CardWallet({ library, campaigns, initialSelectedIds, ini
 
       {otherCards.length > 0 && (
         <section>
-          <h2 className="mb-2 px-1 text-[15px] font-semibold">添加卡片</h2>
+          <SectionTitle title="添加卡片" />
           <ul className="surface divide-y divide-slate-100 px-4">
             {otherCards.map((card) => (
-              <li key={card.id} className="flex items-center gap-3 py-3">
+              <li key={card.id} className="flex items-center gap-3 py-3.5">
                 <CardThumb face={faceOf(card.id)} network={card.network} />
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-slate-900">{card.name}</p>
