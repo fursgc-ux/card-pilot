@@ -58,6 +58,33 @@ export interface Campaign {
   verifiedAt: string;
 }
 
+// 一个活动在本周期内的进度
+export interface CampaignProgress {
+  id: string;
+  cardName: string;
+  campaignTitle: string;
+  enrolled: boolean;
+  spent: Money; // 本周期已刷金额
+  earned: Money; // 已返（预计 + 已核对）
+  cap?: Money; // 周期上限，不设上限的活动没有这个字段
+  endDate: string;
+}
+
+export type TransactionSource = "apple_pay" | "sms" | "manual";
+export type TransactionStatus = "pending" | "confirmed" | "reconciled";
+
+// 一笔交易记录（示例数据已脱敏，只有卡片名称，没有卡号）
+export interface TransactionRecord {
+  id: string;
+  date: string;
+  merchant: string;
+  spend: Money;
+  cardName: string;
+  source: TransactionSource;
+  status: TransactionStatus;
+  cashbackNote: string;
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
