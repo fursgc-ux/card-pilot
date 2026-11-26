@@ -13,7 +13,7 @@ export default function OverviewCard({ saved, expectedCashback }: Props) {
         <p className="mt-1 text-2xl font-semibold">{formatMoney(saved)}</p>
       </div>
       <div>
-        <p className="text-xs text-slate-300">预计还能返</p>
+        <p className="text-xs text-slate-300">已报名活动还能拿</p>
         <p className="mt-1 text-2xl font-semibold">{formatMoney(expectedCashback)}</p>
       </div>
     </section>
