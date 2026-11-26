@@ -10,70 +10,85 @@ interface Props {
   onActiveChange: (index: number) => void;
 }
 
-// 卡片占轨道宽度的 72%；两头各留 14% 的空白，第一张和最后一张也能停在正中间
-const CARD_WIDTH = "w-[72%]";
-const EDGE_SPACER = "w-[14%]";
+// 手指横向滑动超过这么多像素才算换卡，避免轻点一下被当成滑动
+const SWIPE_THRESHOLD = 30;
+// 两侧的卡缩小到 80%，并向外移动自身宽度的 42%，露出一截在中间那张卡后面
+const SIDE_SCALE = 0.8;
+const SIDE_SHIFT_PERCENT = 42;
 
-// 仿 Apple 钱包的卡片轮播：左右滑动切换，当前卡放大居中，两侧的卡缩小露出一部分
+// 每张卡相对"正中间"的位置：0 = 中间，-1 = 左边，1 = 右边。
+// 首尾相接，所以一直往一个方向滑也能转回来。
+function positionOf(index: number, activeIndex: number, total: number): number {
+  let position = index - activeIndex;
+  if (position > total / 2) position -= total;
+  if (position < -total / 2) position += total;
+  return position;
+}
+
+// 叠放式卡片轮播：中间一张最大，左右两张缩小、藏在它后面露出一截
 export default function CardCarousel({ cards, activeIndex, onActiveChange }: Props) {
-  const trackRef = useRef<HTMLDivElement>(null);
+  const startX = useRef<number | null>(null);
+  const justSwiped = useRef(false);
+  const total = cards.length;
 
-  function cardElements(): HTMLElement[] {
-    return Array.from(trackRef.current?.querySelectorAll<HTMLElement>("[data-card]") ?? []);
-  }
-
-  // 滑动时找出离屏幕中线最近的那张卡，作为"当前卡"
-  function handleScroll() {
-    const track = trackRef.current;
-    if (!track) return;
-    const center = track.scrollLeft + track.clientWidth / 2;
-    let nearest = 0;
-    let minDistance = Number.POSITIVE_INFINITY;
-    cardElements().forEach((el, index) => {
-      const distance = Math.abs(el.offsetLeft + el.offsetWidth / 2 - center);
-      if (distance < minDistance) {
-        minDistance = distance;
-        nearest = index;
-      }
-    });
-    if (nearest !== activeIndex) onActiveChange(nearest);
-  }
-
-  // 点旁边露出的卡，也能把它滑到中间
-  function scrollTo(index: number) {
-    cardElements()
-      .at(index)
-      ?.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+  function move(step: number) {
+    onActiveChange((activeIndex + step + total) % total);
   }
 
   return (
     <section>
       <div
-        ref={trackRef}
-        onScroll={handleScroll}
-        className="relative -mx-4 flex snap-x snap-mandatory overflow-x-auto pb-6 pt-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="relative touch-pan-y select-none"
+        onPointerDown={(event) => {
+          startX.current = event.clientX;
+          justSwiped.current = false;
+        }}
+        onPointerUp={(event) => {
+          if (startX.current === null) return;
+          const distance = event.clientX - startX.current;
+          startX.current = null;
+          if (Math.abs(distance) < SWIPE_THRESHOLD) return;
+          justSwiped.current = true; // 这次是滑动，不要再当成点击
+          move(distance < 0 ? 1 : -1);
+        }}
+        onPointerCancel={() => {
+          startX.current = null;
+        }}
       >
-        <div className={`${EDGE_SPACER} shrink-0`} aria-hidden />
+        {/* 看不见的占位块，用来撑出中间那张卡的高度 */}
+        <div className="invisible mx-auto aspect-[1.586] w-[64%]" aria-hidden />
+
         {cards.map((card, index) => {
-          const active = index === activeIndex;
+          const position = positionOf(index, activeIndex, total);
+          const isCenter = position === 0;
+          const visible = Math.abs(position) <= 1;
           return (
             <button
               key={card.id}
-              data-card
               type="button"
-              onClick={() => scrollTo(index)}
+              tabIndex={visible ? 0 : -1}
               aria-label={`${card.bank}${card.name}`}
-              className={`${CARD_WIDTH} shrink-0 snap-center text-left transition duration-300 ${
-                index > 0 ? "-ml-5" : ""
-              } ${active ? "z-10 scale-100" : "z-0 scale-[0.86] opacity-60"}`}
+              aria-current={isCenter}
+              onClick={() => {
+                if (!justSwiped.current) onActiveChange(index);
+              }}
+              className="absolute left-1/2 top-0 w-[64%] text-left transition-[transform,opacity] duration-300 ease-out"
+              style={{
+                transform: `translateX(${-50 + position * SIDE_SHIFT_PERCENT}%) scale(${
+                  isCenter ? 1 : SIDE_SCALE
+                })`,
+                zIndex: isCenter ? 20 : 10,
+                opacity: visible ? 1 : 0,
+                pointerEvents: visible ? "auto" : "none",
+              }}
             >
-              <CardFace card={card} />
+              <CardFace card={card} raised={isCenter} />
             </button>
           );
         })}
-        <div className={`${EDGE_SPACER} shrink-0`} aria-hidden />
       </div>
-      <div className="-mt-3 flex justify-center gap-1.5">
+
+      <div className="mt-3 flex justify-center gap-1.5">
         {cards.map((card, index) => (
           <span
             key={card.id}

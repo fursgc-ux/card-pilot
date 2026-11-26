@@ -26,7 +26,7 @@ export default function ProgressCard({ item, today }: Props) {
       : "bg-emerald-100 text-emerald-800";
 
   return (
-    <li className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4">
+    <li className="space-y-3 surface p-4">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="font-semibold text-slate-900">{item.campaignTitle}</p>

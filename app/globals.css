@@ -5,6 +5,21 @@
     "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
 }
 
+/* 页面底色：接近 iOS 系统设置页的浅灰，白色模块放上去会有"浮起来"的层次感 */
+@theme {
+  --color-canvas: #f2f2f7;
+}
+
+/* 统一的"模块"样式：白底、大圆角、很淡的阴影，不用边框线。
+   所有卡片式区块都用它，整个 App 的质感才一致。 */
+@utility surface {
+  background-color: #fff;
+  border-radius: 22px;
+  box-shadow:
+    0 1px 2px rgb(15 23 42 / 0.04),
+    0 8px 24px -12px rgb(15 23 42 / 0.12);
+}
+
 body {
   font-family: var(--font-sans);
 }

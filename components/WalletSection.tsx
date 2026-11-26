@@ -9,12 +9,18 @@ import OverviewCard from "./OverviewCard";
 
 interface Props {
   cards: WalletCard[];
+  defaultActiveCardId: string;
   expectedCashback: Money;
 }
 
-// 卡片轮播、本月总览、当前卡提示放在一起，因为它们共用"当前选中哪张卡"这个状态
-export default function WalletSection({ cards, expectedCashback }: Props) {
-  const [activeIndex, setActiveIndex] = useState(0);
+// 本月总览、卡片轮播、当前卡信息放在一起，因为后两个共用"当前选中哪张卡"这个状态
+export default function WalletSection({ cards, defaultActiveCardId, expectedCashback }: Props) {
+  const [activeIndex, setActiveIndex] = useState(() =>
+    Math.max(
+      0,
+      cards.findIndex((card) => card.id === defaultActiveCardId),
+    ),
+  );
 
   // 本月总共省下的钱 = 每张卡本月已省之和（Mock 阶段都按人民币计）
   const totalSaved: Money = {
@@ -26,8 +32,8 @@ export default function WalletSection({ cards, expectedCashback }: Props) {
 
   return (
     <div className="space-y-4">
-      <CardCarousel cards={cards} activeIndex={activeIndex} onActiveChange={setActiveIndex} />
       <OverviewCard saved={totalSaved} expectedCashback={expectedCashback} />
+      <CardCarousel cards={cards} activeIndex={activeIndex} onActiveChange={setActiveIndex} />
       {activeCard && <CardHighlight card={activeCard} />}
     </div>
   );

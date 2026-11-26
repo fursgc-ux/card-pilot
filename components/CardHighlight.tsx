@@ -8,33 +8,68 @@ const STATUS_LABEL: Record<CampaignStatus, string> = {
 };
 
 const STATUS_STYLE: Record<CampaignStatus, string> = {
-  active: "bg-emerald-100 text-emerald-800",
-  not_enrolled: "bg-red-100 text-red-700",
-  unused: "bg-slate-200 text-slate-600",
+  active: "bg-emerald-50 text-emerald-700",
+  not_enrolled: "bg-red-50 text-red-600",
+  unused: "bg-slate-100 text-slate-500",
 };
 
 interface Props {
   card: WalletCard;
 }
 
-// 黄色提示框：随当前选中的卡实时变化
+// 当前卡信息：随轮播中间那张卡实时变化。三行：卡名 / 本月参与的活动 / 拿到多少返现
 export default function CardHighlight({ card }: Props) {
-  const { topCampaign } = card;
+  const { campaign } = card;
+  const earned = card.savedThisMonth.amount > 0;
+
   return (
-    <section className="space-y-2 rounded-xl border border-amber-200 bg-amber-50 px-3 py-3 text-amber-950">
-      <div className="flex items-center justify-between text-sm">
-        <span>这张卡本月已省</span>
-        <span className="text-base font-semibold">{formatMoney(card.savedThisMonth)}</span>
-      </div>
-      <div className="border-t border-amber-200 pt-2 text-sm">
-        <div className="flex items-center gap-2">
-          <span className="text-amber-800">本月主打活动</span>
-          <span className={`rounded-full px-2 py-0.5 text-xs ${STATUS_STYLE[topCampaign.status]}`}>
-            {STATUS_LABEL[topCampaign.status]}
+    <section className="surface divide-y divide-slate-100 px-4">
+      <div className="flex items-baseline justify-between gap-2 py-3.5">
+        <p className="min-w-0 truncate">
+          <span className="text-base font-semibold">{card.name}</span>
+          <span className="ml-2 text-xs text-slate-500">{card.bank}</span>
+        </p>
+        {card.kind === "debit" && (
+          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">
+            储蓄卡 · 示例
           </span>
+        )}
+      </div>
+
+      <div className="flex items-center justify-between gap-3 py-3.5 text-sm">
+        <span className="shrink-0 text-slate-500">本月参与活动</span>
+        {campaign ? (
+          <span className="flex min-w-0 items-center gap-1.5">
+            <span className="truncate font-medium">{campaign.title}</span>
+            <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${STATUS_STYLE[campaign.status]}`}>
+              {STATUS_LABEL[campaign.status]}
+            </span>
+          </span>
+        ) : (
+          <span className="text-slate-400">暂无</span>
+        )}
+      </div>
+
+      <div className="py-3.5 text-sm">
+        <div className="flex items-baseline justify-between">
+          <span className="text-slate-500">本月返现</span>
+          {earned ? (
+            <span className="font-semibold text-emerald-600">
+              成功获得 <span className="text-lg tabular-nums">{formatMoney(card.savedThisMonth)}</span>
+            </span>
+          ) : (
+            <span className="text-lg font-semibold tabular-nums text-slate-300">
+              {formatMoney(card.savedThisMonth)}
+            </span>
+          )}
         </div>
-        <p className="mt-1 font-medium">{topCampaign.title}</p>
-        <p className="text-amber-800">{topCampaign.detail}</p>
+        <p
+          className={`mt-0.5 text-right text-xs ${
+            campaign?.status === "not_enrolled" ? "text-red-500" : "text-slate-400"
+          }`}
+        >
+          {campaign ? campaign.note : "储蓄卡暂不参与推荐，这里只做展示"}
+        </p>
       </div>
     </section>
   );

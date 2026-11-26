@@ -17,7 +17,7 @@ export default function CardItem({ card, campaigns, enrolledIds, onToggleEnroll,
   const pending = campaigns.filter((c) => c.needEnroll && !enrolledIds.has(c.id)).length;
 
   return (
-    <li className="rounded-2xl border border-slate-200 bg-white p-4">
+    <li className="surface p-4">
       <button
         type="button"
         onClick={() => setOpen((v) => !v)}

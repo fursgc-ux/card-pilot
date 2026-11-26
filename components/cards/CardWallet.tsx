@@ -55,7 +55,7 @@ export default function CardWallet({ library, campaigns, initialSelectedIds, ini
 
       <section className="space-y-2">
         <h2 className="text-sm font-medium text-slate-700">添加卡片</h2>
-        <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+        <ul className="divide-y divide-slate-100 surface">
           {otherCards.map((card) => (
             <li key={card.id} className="flex items-center justify-between gap-3 px-4 py-3">
               <div>

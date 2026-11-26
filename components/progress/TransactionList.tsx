@@ -25,7 +25,7 @@ interface Props {
 
 export default function TransactionList({ items }: Props) {
   return (
-    <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">
+    <ul className="divide-y divide-slate-100 surface">
       {items.map((tx) => (
         <li key={tx.id} className="space-y-1 px-4 py-3">
           <div className="flex items-start justify-between gap-3">

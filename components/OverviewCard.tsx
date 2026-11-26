@@ -5,16 +5,21 @@ interface Props {
   expectedCashback: Money;
 }
 
+// 本月总览：左边是已经省下的，右边是已报名活动还能拿的
 export default function OverviewCard({ saved, expectedCashback }: Props) {
   return (
-    <section className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-900 p-4 text-white">
-      <div>
-        <p className="text-xs text-slate-300">本月已省</p>
-        <p className="mt-1 text-2xl font-semibold">{formatMoney(saved)}</p>
+    <section className="surface grid grid-cols-2 divide-x divide-slate-100 py-4">
+      <div className="px-5">
+        <p className="text-xs text-slate-500">本月已省</p>
+        <p className="mt-1 text-[26px] font-semibold leading-tight tracking-tight tabular-nums">
+          {formatMoney(saved)}
+        </p>
       </div>
-      <div>
-        <p className="text-xs text-slate-300">已报名活动还能拿</p>
-        <p className="mt-1 text-2xl font-semibold">{formatMoney(expectedCashback)}</p>
+      <div className="px-5">
+        <p className="text-xs text-slate-500">已报名活动还能拿</p>
+        <p className="mt-1 text-[26px] font-semibold leading-tight tracking-tight tabular-nums">
+          {formatMoney(expectedCashback)}
+        </p>
       </div>
     </section>
   );

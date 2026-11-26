@@ -14,7 +14,7 @@ export default function DailyAnswerCard({ answer }: Props) {
   const [showAlternative, setShowAlternative] = useState(false);
 
   return (
-    <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="space-y-3 surface p-4">
       <p className="text-xs text-slate-500">
         {answer.merchant}（{answer.merchantCategory}）· {formatMoney(answer.spend)}
       </p>
@@ -62,14 +62,14 @@ export default function DailyAnswerCard({ answer }: Props) {
           <button
             type="button"
             onClick={() => setAdopted(true)}
-            className="rounded-xl bg-slate-900 py-2 text-sm font-medium text-white"
+            className="rounded-full bg-slate-900 py-2 text-sm font-medium text-white"
           >
             就用这张
           </button>
           <button
             type="button"
             onClick={() => setShowAlternative(true)}
-            className="rounded-xl border border-slate-300 py-2 text-sm font-medium text-slate-700"
+            className="rounded-full border border-slate-300 py-2 text-sm font-medium text-slate-700"
           >
             换一张
           </button>

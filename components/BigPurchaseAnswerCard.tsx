@@ -6,7 +6,7 @@ interface Props {
 
 export default function BigPurchaseAnswerCard({ answer }: Props) {
   return (
-    <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+    <div className="space-y-4 surface p-4">
       <p className="text-base font-semibold text-slate-900">购买 {answer.item} 的省钱方案</p>
 
       <section>

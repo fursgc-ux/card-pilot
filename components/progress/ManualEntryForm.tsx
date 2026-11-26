@@ -37,7 +37,7 @@ export default function ManualEntryForm({ cardNames, today, onAdd, onCancel }: P
   const inputStyle = "w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm";
 
   return (
-    <div className="space-y-2 rounded-2xl border border-slate-200 bg-white p-4">
+    <div className="space-y-2 surface p-4">
       <input
         value={merchant}
         onChange={(e) => setMerchant(e.target.value)}

@@ -70,14 +70,15 @@ export default function Assistant({ examplePrompts }: Props) {
       {thinking && <p className="text-sm text-slate-500">正在计算最省钱的刷法…</p>}
       <div ref={bottomRef} />
 
-      <div className="sticky bottom-16 mt-auto space-y-2 bg-slate-50 pt-2">
+      {/* 输入区吸在悬浮导航栏上方（导航栏约 80px 高） */}
+      <div className="sticky bottom-[88px] mt-auto space-y-2 bg-canvas pt-2">
         <div className="flex gap-2">
           {examplePrompts.map((prompt) => (
             <button
               key={prompt}
               type="button"
               onClick={() => send(prompt)}
-              className="rounded-full border border-slate-300 bg-white px-3 py-1 text-xs text-slate-700"
+              className="rounded-full bg-white px-3 py-1.5 text-xs text-slate-700 shadow-[0_1px_3px_rgba(15,23,42,0.08)]"
             >
               {prompt}
             </button>
@@ -88,19 +89,19 @@ export default function Assistant({ examplePrompts }: Props) {
             event.preventDefault();
             send(input);
           }}
-          className="flex items-center gap-2"
+          className="surface flex items-center gap-1.5 rounded-full p-1.5"
         >
           <input
             value={input}
             onChange={(event) => setInput(event.target.value)}
             placeholder={listening ? "正在听，说完会自动停止…" : "在哪消费、多少钱，或者想买什么"}
-            className="min-w-0 flex-1 rounded-xl border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-slate-900"
+            className="min-w-0 flex-1 bg-transparent px-3 py-2 text-sm outline-none placeholder:text-slate-400"
           />
           <VoiceButton onTranscript={setInput} onListeningChange={setListening} />
           <button
             type="submit"
             disabled={thinking}
-            className="shrink-0 whitespace-nowrap rounded-xl bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
+            className="shrink-0 whitespace-nowrap rounded-full bg-slate-900 px-4 py-2 text-sm font-medium text-white disabled:opacity-50"
           >
             发送
           </button>
