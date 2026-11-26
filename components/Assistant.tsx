@@ -81,10 +81,10 @@ export default function Assistant({ examplePrompts }: Props) {
     />
   );
 
-  // 还没开始聊：标题 + 大输入框 + 示例问题，占满首页剩下的空间
+  // 还没开始聊：标题 + 大输入框 + 示例问题，整块靠下，最后一条示例问题贴着底部导航栏
   if (messages.length === 0) {
     return (
-      <section className="flex flex-1 flex-col justify-center py-4">
+      <section className="flex flex-1 flex-col justify-end pt-4">
         <h2 className="text-center text-[22px] font-semibold tracking-tight">这笔怎么付最划算？</h2>
         <div className="mt-4">{composer}</div>
         <ul className="mt-3">
@@ -125,7 +125,7 @@ export default function Assistant({ examplePrompts }: Props) {
       {thinking && <p className="text-sm text-slate-500">正在计算最省钱的刷法…</p>}
       <div ref={bottomRef} />
 
-      <div className="sticky bottom-[88px] mt-auto bg-canvas pt-2">{composer}</div>
+      <div className="sticky bottom-[var(--nav-space)] mt-auto bg-canvas pt-2">{composer}</div>
     </section>
   );
 }

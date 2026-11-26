@@ -12,9 +12,9 @@ interface Props {
 
 // 手指横向滑动超过这么多像素才算换卡，避免轻点一下被当成滑动
 const SWIPE_THRESHOLD = 30;
-// 两侧的卡缩小到 80%，并向外移动自身宽度的 45%，露出一截在中间那张卡后面
+// 两侧的卡缩小到 80%，并向外移动自身宽度的 42%，露出一截在中间那张卡后面
 const SIDE_SCALE = 0.8;
-const SIDE_SHIFT_PERCENT = 45;
+const SIDE_SHIFT_PERCENT = 42;
 
 // 每张卡相对"正中间"的位置：0 = 中间，-1 = 左边，1 = 右边。
 // 首尾相接，所以一直往一个方向滑也能转回来。
@@ -56,7 +56,7 @@ export default function CardCarousel({ cards, activeIndex, onActiveChange }: Pro
         }}
       >
         {/* 看不见的占位块，用来撑出中间那张卡的高度 */}
-        <div className="invisible mx-auto aspect-[1.586] w-[56%]" aria-hidden />
+        <div className="invisible mx-auto aspect-[1.586] w-[64%]" aria-hidden />
 
         {cards.map((card, index) => {
           const position = positionOf(index, activeIndex, total);
@@ -72,7 +72,7 @@ export default function CardCarousel({ cards, activeIndex, onActiveChange }: Pro
               onClick={() => {
                 if (!justSwiped.current) onActiveChange(index);
               }}
-              className="absolute left-1/2 top-0 w-[56%] text-left transition-[transform,opacity] duration-300 ease-out"
+              className="absolute left-1/2 top-0 w-[64%] text-left transition-[transform,opacity] duration-300 ease-out"
               style={{
                 transform: `translateX(${-50 + position * SIDE_SHIFT_PERCENT}%) scale(${
                   isCenter ? 1 : SIDE_SCALE

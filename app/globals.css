@@ -20,6 +20,12 @@
     0 8px 24px -12px rgb(15 23 42 / 0.12);
 }
 
+/* 给底部悬浮导航栏留出的空间：导航栏本身约 66px + 离屏幕底部的距离（iPhone 横条区域更大时取更大值）+ 8px 间隙。
+   页面底部留白和吸底输入框都用它，两处始终对齐。 */
+:root {
+  --nav-space: calc(74px + max(12px, env(safe-area-inset-bottom)));
+}
+
 body {
   font-family: var(--font-sans);
 }
