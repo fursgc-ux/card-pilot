@@ -81,8 +81,8 @@ export const campaigns: Campaign[] = [
   },
 ];
 
-// 示例用户：持有三张卡（与首页一致），建行的活动已报名，工行的还没报，中行的无需报名
-export const initialSelectedCardIds = ["ccb-study", "icbc-travel", "boc-aud"];
+// 示例用户：持有三张卡，顺序与首页轮播一致；建行的活动已报名，工行的还没报，中行的无需报名
+export const initialSelectedCardIds = ["icbc-travel", "ccb-study", "boc-aud"];
 export const initialEnrolledCampaignIds = ["ccb-dining"];
 
 // 自动记账的安装状态（示例）

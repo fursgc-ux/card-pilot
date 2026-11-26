@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { faceOf } from "@/data/mock/card-faces";
 import type { Campaign, CardProduct } from "@/lib/types";
 import CardItem from "./CardItem";
+import CardThumb from "./CardThumb";
 
 interface Props {
   library: CardProduct[];
@@ -16,7 +18,10 @@ export default function CardWallet({ library, campaigns, initialSelectedIds, ini
   const [selectedIds, setSelectedIds] = useState<string[]>(initialSelectedIds);
   const [enrolledIds, setEnrolledIds] = useState<Set<string>>(new Set(initialEnrolledIds));
 
-  const myCards = library.filter((card) => selectedIds.includes(card.id));
+  // 我的卡按添加顺序排列（和首页轮播一致），新加的卡排在最后
+  const myCards = selectedIds
+    .map((id) => library.find((card) => card.id === id))
+    .filter((card): card is CardProduct => card !== undefined);
   const otherCards = library.filter((card) => !selectedIds.includes(card.id));
   const campaignsOf = (cardId: string) => campaigns.filter((c) => c.cardId === cardId);
 
@@ -30,11 +35,13 @@ export default function CardWallet({ library, campaigns, initialSelectedIds, ini
   }
 
   return (
-    <div className="space-y-6">
-      <section className="space-y-2">
-        <h2 className="text-sm font-medium text-slate-700">我的卡（{myCards.length}）</h2>
+    <>
+      <section>
+        <h2 className="mb-2 px-1 text-[15px] font-semibold">
+          我的卡 <span className="font-normal text-slate-400">{myCards.length}</span>
+        </h2>
         {myCards.length === 0 ? (
-          <p className="rounded-2xl border border-dashed border-slate-300 p-4 text-center text-sm text-slate-500">
+          <p className="surface px-4 py-6 text-center text-sm text-slate-500">
             还没有添加卡片，从下面选择你手上的卡
           </p>
         ) : (
@@ -53,28 +60,31 @@ export default function CardWallet({ library, campaigns, initialSelectedIds, ini
         )}
       </section>
 
-      <section className="space-y-2">
-        <h2 className="text-sm font-medium text-slate-700">添加卡片</h2>
-        <ul className="divide-y divide-slate-100 surface">
-          {otherCards.map((card) => (
-            <li key={card.id} className="flex items-center justify-between gap-3 px-4 py-3">
-              <div>
-                <p className="text-sm text-slate-800">{card.name}</p>
-                <p className="text-xs text-slate-500">
-                  {card.network} · {card.currencyType}
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedIds((prev) => [...prev, card.id])}
-                className="shrink-0 rounded-full border border-slate-300 px-3 py-1 text-xs text-slate-700"
-              >
-                添加
-              </button>
-            </li>
-          ))}
-        </ul>
-      </section>
-    </div>
+      {otherCards.length > 0 && (
+        <section>
+          <h2 className="mb-2 px-1 text-[15px] font-semibold">添加卡片</h2>
+          <ul className="surface divide-y divide-slate-100 px-4">
+            {otherCards.map((card) => (
+              <li key={card.id} className="flex items-center gap-3 py-3">
+                <CardThumb face={faceOf(card.id)} network={card.network} />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm text-slate-900">{card.name}</p>
+                  <p className="text-xs text-slate-500">
+                    {card.network} · {card.currencyType}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSelectedIds((prev) => [...prev, card.id])}
+                  className="shrink-0 rounded-full bg-slate-100 px-3.5 py-1.5 text-xs font-medium text-slate-900 active:bg-slate-200"
+                >
+                  添加
+                </button>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+    </>
   );
 }

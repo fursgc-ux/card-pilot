@@ -29,11 +29,6 @@ export default function CardHighlight({ card }: Props) {
           <span className="text-[15px] font-semibold">{card.name}</span>
           <span className="ml-2 text-xs text-slate-500">{card.bank}</span>
         </p>
-        {card.kind === "debit" && (
-          <span className="shrink-0 rounded-full bg-slate-100 px-2 py-0.5 text-[11px] text-slate-500">
-            储蓄卡 · 示例
-          </span>
-        )}
       </div>
 
       <div className="flex items-center justify-between gap-3 py-2.5 text-[13px]">
@@ -68,7 +63,7 @@ export default function CardHighlight({ card }: Props) {
             campaign?.status === "not_enrolled" ? "text-red-500" : "text-slate-400"
           }`}
         >
-          {campaign ? campaign.note : "储蓄卡暂不参与推荐，这里只做展示"}
+          {campaign ? campaign.note : "这张卡暂时没有可参加的活动"}
         </p>
       </div>
     </section>
