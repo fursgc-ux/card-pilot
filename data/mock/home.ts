@@ -4,7 +4,7 @@ import type { Money } from "@/lib/money";
 import type { BigPurchaseAnswer, DailyAnswer, Intent } from "@/lib/types";
 
 // 本月总共已省 = 各卡本月已省之和，在 WalletSection 里计算
-// 已报名活动还能拿 = 各已报名活动的剩余额度之和（建行 ¥100 − ¥13.63），口径与进度页一致
+// 已报名活动还能拿 = 各已报名活动的剩余额度之和（建行 ¥100 − ¥13.63），口径与交易页一致
 export const overview: { expectedCashback: Money } = {
   expectedCashback: { amount: 8637, currency: "CNY" },
 };

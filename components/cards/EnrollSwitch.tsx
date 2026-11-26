@@ -3,7 +3,7 @@ interface Props {
   onToggle: () => void;
 }
 
-// iOS 风格的开关：用户在银行 App 报名后，回来把这里打开，推荐和进度才会按"已报名"计算
+// iOS 风格的开关：用户在银行 App 报名后，回来把这里打开，推荐和活动进度才会按"已报名"计算
 export default function EnrollSwitch({ on, onToggle }: Props) {
   return (
     <button

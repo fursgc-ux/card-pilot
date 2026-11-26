@@ -37,11 +37,11 @@ const TABS: { href: string; label: string; icon: ReactNode }[] = [
     ),
   },
   {
-    href: "/progress",
-    label: "进度",
+    href: "/transactions",
+    label: "交易",
     icon: (
       <svg {...ICON_PROPS}>
-        <path d="M5 19v-6M12 19V5M19 19v-9" />
+        <path d="M9 6.5h11M9 12h11M9 17.5h11M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01" />
       </svg>
     ),
   },

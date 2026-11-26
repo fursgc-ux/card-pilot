@@ -1,7 +1,7 @@
 // Mock 阶段首页轮播里的"我的卡"，按项目主人自己的三张信用卡排列。
 // 卡面配色在 card-faces.ts，和卡包页共用。
 // 尾号是编的：仓库以后会公开，真实尾号不进仓库。
-// 数字都是示例，与卡包页、进度页的示例数据保持一致。
+// 数字都是示例，与卡包页、交易页的示例数据保持一致。
 
 import type { Money } from "@/lib/money";
 import { faceOf, type CardFaceStyle } from "./card-faces";

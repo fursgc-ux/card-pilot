@@ -4,13 +4,18 @@
 import type { Campaign, CardProduct } from "@/lib/types";
 
 export const cardLibrary: CardProduct[] = [
-  { id: "ccb-study", bank: "建设银行", name: "建行畅享留学白金卡", network: "Visa", currencyType: "多币种" },
-  { id: "icbc-travel", bank: "工商银行", name: "工行环球旅行 Plus 金卡", network: "Visa", currencyType: "多币种" },
-  { id: "boc-aud", bank: "中国银行", name: "中行卓隽留学卡", network: "Visa", currencyType: "单一外币（澳元）" },
-  { id: "abc-mc", bank: "农业银行", name: "农行万事达白金卡", network: "Mastercard", currencyType: "多币种" },
-  { id: "pab-visa", bank: "平安银行", name: "平安 Visa 白金卡", network: "Visa", currencyType: "多币种" },
-  { id: "cmb-unionpay", bank: "招商银行", name: "招行银联全币种卡", network: "银联", currencyType: "多币种" },
+  { id: "ccb-study", bank: "建设银行", name: "建行畅享留学白金卡", short: "建行", network: "Visa", currencyType: "多币种" },
+  { id: "icbc-travel", bank: "工商银行", name: "工行环球旅行 Plus 金卡", short: "工行", network: "Visa", currencyType: "多币种" },
+  { id: "boc-aud", bank: "中国银行", name: "中行卓隽留学卡", short: "中行", network: "Visa", currencyType: "单一外币（澳元）" },
+  { id: "abc-mc", bank: "农业银行", name: "农行万事达白金卡", short: "农行", network: "Mastercard", currencyType: "多币种" },
+  { id: "pab-visa", bank: "平安银行", name: "平安 Visa 白金卡", short: "平安", network: "Visa", currencyType: "多币种" },
+  { id: "cmb-unionpay", bank: "招商银行", name: "招行银联全币种卡", short: "招行", network: "银联", currencyType: "多币种" },
 ];
+
+// 按 id 找卡；找不到返回 undefined
+export function cardById(id: string): CardProduct | undefined {
+  return cardLibrary.find((card) => card.id === id);
+}
 
 export const campaigns: Campaign[] = [
   {

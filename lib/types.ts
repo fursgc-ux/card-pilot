@@ -41,6 +41,7 @@ export interface CardProduct {
   id: string;
   bank: string;
   name: string;
+  short: string; // 银行简称，如"建行"，用在空间不够的地方
   network: "Visa" | "Mastercard" | "银联" | "运通";
   currencyType: string; // 如"多币种"或"单一外币（澳元）"
 }
@@ -61,7 +62,7 @@ export interface Campaign {
 // 一个活动在本周期内的进度
 export interface CampaignProgress {
   id: string;
-  cardName: string;
+  cardId: string; // 用卡片 id 关联，不用卡名：卡名可能改，id 不会变
   campaignTitle: string;
   enrolled: boolean;
   spent: Money; // 本周期已刷金额
@@ -69,6 +70,10 @@ export interface CampaignProgress {
   cap?: Money; // 周期上限，不设上限的活动没有这个字段
   endDate: string;
 }
+
+// 这笔交易的返现属于哪种情况，决定页面上用什么颜色显示
+// expected 预计会返 / received 已到账 / none 没有返现 / unknown 还没算出来
+export type CashbackKind = "expected" | "received" | "none" | "unknown";
 
 export type TransactionSource = "apple_pay" | "sms" | "manual";
 export type TransactionStatus = "pending" | "confirmed" | "reconciled";
@@ -79,9 +84,10 @@ export interface TransactionRecord {
   date: string;
   merchant: string;
   spend: Money;
-  cardName: string;
+  cardId: string;
   source: TransactionSource;
   status: TransactionStatus;
+  cashbackKind: CashbackKind;
   cashbackNote: string;
 }
 
