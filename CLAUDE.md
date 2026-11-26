@@ -61,6 +61,7 @@ evals/          评测集与 bad case
 - 日期用 ISO 格式（`2026-11-26`）。
 - 提交节奏：一个部分（比如一个页面）做完、项目主人确认后，再整理成一个提交推送到 GitHub；过程中的反复调整只留在本地，不推送。
 - 提交信息用中文，前缀：`feat` 新功能、`fix` 修复、`docs` 文档、`chore` 杂项、`data` 卡库数据。
+- 提交作者是项目主人：`fursgc-ux <309972900+fursgc-ux@users.noreply.github.com>`（提交前先确认 `git config user.name`）；Claude 只写在提交信息末尾的 `Co-Authored-By` 里。
 
 ## 8. 界面规范（所有页面照此执行）
 
