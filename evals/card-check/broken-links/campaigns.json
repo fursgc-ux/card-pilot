@@ -1,0 +1,195 @@
+[
+  {
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "region": [
+      "境外"
+    ],
+    "channels": [
+      "线下"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "不需要",
+    "startDate": "2026-10-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://example.com/terms",
+      "type": "官方",
+      "verifiedAt": "2026-11-20"
+    },
+    "id": "demo-ghost-card",
+    "title": "指向不存在的卡",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "demo-missing"
+      ]
+    }
+  },
+  {
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "region": [
+      "境外"
+    ],
+    "channels": [
+      "线下"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "不需要",
+    "startDate": "2026-10-01",
+    "endDate": "2026-10-31",
+    "source": {
+      "url": "https://example.com/terms",
+      "type": "官方",
+      "verifiedAt": "2026-11-20"
+    },
+    "id": "demo-expired",
+    "title": "已经结束的活动",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "demo-a"
+      ]
+    }
+  },
+  {
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "region": [
+      "境外"
+    ],
+    "channels": [
+      "线下"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "不需要",
+    "startDate": "2026-10-01",
+    "endDate": "2026-12-05",
+    "source": {
+      "url": "https://example.com/terms",
+      "type": "官方",
+      "verifiedAt": "2026-11-20"
+    },
+    "id": "demo-ending",
+    "title": "快结束的活动",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "demo-a"
+      ]
+    }
+  },
+  {
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "region": [
+      "境外"
+    ],
+    "channels": [
+      "线下"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "不需要",
+    "startDate": "2026-10-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://example.com/terms",
+      "type": "官方",
+      "verifiedAt": "2026-10-01"
+    },
+    "id": "demo-stale",
+    "title": "很久没核实的活动",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "demo-a"
+      ]
+    }
+  },
+  {
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "region": [
+      "境外"
+    ],
+    "channels": [
+      "线下"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "不需要",
+    "startDate": "2026-10-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://example.com/terms",
+      "type": "社区",
+      "verifiedAt": "2026-11-20"
+    },
+    "id": "demo-community",
+    "title": "只有社区来源的活动",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "demo-a"
+      ]
+    }
+  },
+  {
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "region": [
+      "境外"
+    ],
+    "channels": [
+      "线下"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "不需要",
+    "startDate": "2026-10-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://example.com/terms",
+      "type": "官方",
+      "verifiedAt": "2026-11-20"
+    },
+    "id": "demo-other-bank",
+    "title": "卡库里没有的银行",
+    "scope": {
+      "level": "银行",
+      "bank": "别的银行"
+    },
+    "stackableWith": [
+      "demo-nope"
+    ]
+  }
+]

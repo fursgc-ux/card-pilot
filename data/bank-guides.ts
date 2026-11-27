@@ -9,7 +9,7 @@ export interface BankGuide {
   source: string; // 路径来源；没核实的写"待实测"
 }
 
-// key 是卡库里的银行名（CardProduct.bank）
+// key 是卡库里的银行名（data/cards/cards.json 里的 bank）
 const bankGuides: Record<string, BankGuide> = {
   工商银行: {
     steps: ["打开「工银e生活」App（工行信用卡官方 App）", "进入这张卡的账单，找到交易明细"],

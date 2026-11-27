@@ -4,7 +4,7 @@
 import type { ReconcileReport } from "@/lib/types";
 
 export const mockReport: ReconcileReport = {
-  cardId: "ccb-study",
+  cardId: "ccb-study-visa-platinum",
   period: "2026-11",
   campaignTitle: "餐饮商超 5% 返现",
   items: [

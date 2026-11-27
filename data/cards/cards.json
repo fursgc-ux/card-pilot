@@ -1,0 +1,157 @@
+[
+  {
+    "id": "icbc-travel-visa-gold",
+    "bank": "工商银行",
+    "name": "环球旅行 Plus 金卡",
+    "short": "工行",
+    "network": "Visa",
+    "billing": {
+      "mode": "多币种"
+    },
+    "fxFeeRate": 0,
+    "applePay": true,
+    "source": {
+      "url": "https://m.icbc.com.cn/page/721857213684400152.html",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    }
+  },
+  {
+    "id": "icbc-travel-visa-platinum",
+    "bank": "工商银行",
+    "name": "环球旅行 Plus 白金卡",
+    "short": "工行",
+    "network": "Visa",
+    "billing": {
+      "mode": "多币种"
+    },
+    "fxFeeRate": 0,
+    "applePay": true,
+    "source": {
+      "url": "https://m.icbc.com.cn/page/721857213684400152.html",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    }
+  },
+  {
+    "id": "ccb-study-visa-platinum",
+    "bank": "建设银行",
+    "name": "畅享留学白金卡",
+    "short": "建行",
+    "network": "Visa",
+    "billing": {
+      "mode": "人民币入账"
+    },
+    "fxFeeRate": 0,
+    "applePay": true,
+    "source": {
+      "appPath": "中国建设银行 App → 信用卡申请 → 畅享留学卡【专属留学返现】→ 权益介绍",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    }
+  },
+  {
+    "id": "abc-mc-global-usd",
+    "bank": "农业银行",
+    "name": "万事达全球支付白金卡（美元版）",
+    "short": "农行",
+    "network": "Mastercard",
+    "billing": {
+      "mode": "单一外币",
+      "currency": "USD"
+    },
+    "fxFeeRate": 0,
+    "applePay": true,
+    "source": {
+      "url": "https://www.abchina.com/cn/CreditCard/ApplyCard/cardinfo/202405/t20240513_2420855.htm",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    }
+  },
+  {
+    "id": "icbc-study-visa-gold",
+    "bank": "工商银行",
+    "name": "工银留学卡 金卡",
+    "short": "工行",
+    "network": "Visa",
+    "billing": {
+      "mode": "未确认"
+    },
+    "fxFeeRate": 0,
+    "applePay": true,
+    "source": {
+      "url": "https://m.icbc.com.cn/page/721852968415412232.html",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    }
+  },
+  {
+    "id": "icbc-study-visa-platinum",
+    "bank": "工商银行",
+    "name": "工银留学卡 白金卡",
+    "short": "工行",
+    "network": "Visa",
+    "billing": {
+      "mode": "未确认"
+    },
+    "fxFeeRate": 0,
+    "applePay": true,
+    "source": {
+      "url": "https://m.icbc.com.cn/page/721852968415412232.html",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    }
+  },
+  {
+    "id": "boc-zhuojun-visa-aud",
+    "bank": "中国银行",
+    "name": "长城卓隽留学卡（澳元）",
+    "short": "中行",
+    "network": "Visa",
+    "billing": {
+      "mode": "单一外币",
+      "currency": "AUD"
+    },
+    "fxFeeRate": 0,
+    "applePay": true,
+    "source": {
+      "url": "https://www.bjnews.com.cn/detail/1793189345129721.html",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    }
+  },
+  {
+    "id": "cmb-allcurrency-visa",
+    "bank": "招商银行",
+    "name": "全币种国际信用卡",
+    "short": "招行",
+    "network": "Visa",
+    "billing": {
+      "mode": "人民币入账"
+    },
+    "fxFeeRate": 0,
+    "applePay": true,
+    "source": {
+      "url": "https://t.cj.sina.com.cn/articles/view/8015470109/1ddc25e1d02001wv48",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    }
+  },
+  {
+    "id": "ccb-muse-visa",
+    "bank": "建设银行",
+    "name": "龙卡 MUSE 信用卡",
+    "short": "建行",
+    "network": "Visa",
+    "billing": {
+      "mode": "未确认"
+    },
+    "fxFeeRate": "未确认",
+    "applePay": true,
+    "source": {
+      "url": "https://www.flyert.com.cn/plugin.php?id=creditcard&mod=view&sid=3048",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    }
+  }
+]

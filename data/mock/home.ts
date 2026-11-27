@@ -20,7 +20,7 @@ export const mockDailyAnswer: DailyAnswer = {
   merchant: "Coles",
   merchantCategory: "超市",
   spend: { amount: 5800, currency: "AUD" },
-  cardId: "ccb-study",
+  cardId: "ccb-study-visa-platinum",
   card: "建行畅享留学白金卡",
   network: "Visa",
   paymentMethod: "Apple Pay",
@@ -30,7 +30,7 @@ export const mockDailyAnswer: DailyAnswer = {
   quotaCap: { amount: 10000, currency: "CNY" },
   notes: ["Coles 属于超市类商户，在活动范围内", "本卡境外消费免货币转换费"],
   alternative: {
-    cardId: "icbc-travel",
+    cardId: "icbc-travel-visa-gold",
     card: "工行环球旅行 Plus 金卡",
     paymentMethod: "Apple Pay",
     expectedSaving: { amount: 545, currency: "CNY" },

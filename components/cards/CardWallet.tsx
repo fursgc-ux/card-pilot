@@ -2,29 +2,30 @@
 
 import { useState } from "react";
 import { faceOf } from "@/data/mock/card-faces";
-import type { Campaign, CardProduct } from "@/lib/types";
+import type { CampaignView } from "@/lib/campaign-text";
+import type { CardView } from "@/lib/cards";
 import CardItem from "./CardItem";
 import CardThumb from "./CardThumb";
 import SectionTitle from "@/components/SectionTitle";
 
 interface Props {
-  library: CardProduct[];
-  campaigns: Campaign[];
+  library: CardView[];
+  campaignsByCard: Record<string, CampaignView[]>; // 每张卡今天能参加的全部活动（三层已拼好）
   initialSelectedIds: string[];
   initialEnrolledIds: string[];
 }
 
 // Mock 阶段：选择只存在页面内存里，刷新会恢复成示例数据；接数据库后才会真正保存
-export default function CardWallet({ library, campaigns, initialSelectedIds, initialEnrolledIds }: Props) {
+export default function CardWallet({ library, campaignsByCard, initialSelectedIds, initialEnrolledIds }: Props) {
   const [selectedIds, setSelectedIds] = useState<string[]>(initialSelectedIds);
   const [enrolledIds, setEnrolledIds] = useState<Set<string>>(new Set(initialEnrolledIds));
 
   // 我的卡按添加顺序排列（和首页轮播一致），新加的卡排在最后
   const myCards = selectedIds
     .map((id) => library.find((card) => card.id === id))
-    .filter((card): card is CardProduct => card !== undefined);
+    .filter((card): card is CardView => card !== undefined);
   const otherCards = library.filter((card) => !selectedIds.includes(card.id));
-  const campaignsOf = (cardId: string) => campaigns.filter((c) => c.cardId === cardId);
+  const campaignsOf = (cardId: string) => campaignsByCard[cardId] ?? [];
 
   function toggleEnroll(campaignId: string) {
     setEnrolledIds((prev) => {
@@ -69,7 +70,7 @@ export default function CardWallet({ library, campaigns, initialSelectedIds, ini
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm text-slate-900">{card.name}</p>
                   <p className="text-xs text-slate-500">
-                    {card.network} · {card.currencyType}
+                    {card.network} · {card.billing}
                   </p>
                 </div>
                 <button

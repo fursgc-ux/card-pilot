@@ -1,4 +1,4 @@
-import { cardById } from "@/data/mock/cards";
+import { cardById } from "@/lib/cards";
 import { daysBetween } from "@/lib/dates";
 import { formatMoney } from "@/lib/money";
 import type { CampaignProgress } from "@/lib/types";

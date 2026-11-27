@@ -2,13 +2,14 @@
 
 import { useState } from "react";
 import { faceOf } from "@/data/mock/card-faces";
-import type { Campaign, CardProduct } from "@/lib/types";
+import type { CampaignView } from "@/lib/campaign-text";
+import type { CardView } from "@/lib/cards";
 import CampaignRow from "./CampaignRow";
 import CardThumb from "./CardThumb";
 
 interface Props {
-  card: CardProduct;
-  campaigns: Campaign[];
+  card: CardView;
+  campaigns: CampaignView[];
   enrolledIds: Set<string>;
   onToggleEnroll: (campaignId: string) => void;
   onRemove: () => void;
@@ -17,7 +18,7 @@ interface Props {
 // 我的卡里的一张卡：点开能看到这张卡的活动，并标记是否已报名
 export default function CardItem({ card, campaigns, enrolledIds, onToggleEnroll, onRemove }: Props) {
   const [open, setOpen] = useState(false);
-  const pending = campaigns.filter((c) => c.needEnroll && !enrolledIds.has(c.id)).length;
+  const pending = campaigns.filter((c) => c.needEnroll === "需要" && !enrolledIds.has(c.id)).length;
 
   return (
     <li className="surface">
@@ -33,7 +34,7 @@ export default function CardItem({ card, campaigns, enrolledIds, onToggleEnroll,
           {/* 第二行：左边是卡组织和币种，右边是活动状态。状态放这一行，卡名就不会被挤掉 */}
           <div className="mt-0.5 flex items-center justify-between gap-2">
             <p className="truncate text-xs text-slate-500">
-              {card.network} · {card.currencyType}
+              {card.network} · {card.billing}
             </p>
             {pending > 0 ? (
               <span className="shrink-0 rounded-full bg-red-50 px-2 py-0.5 text-[11px] text-red-600">
@@ -78,8 +79,11 @@ export default function CardItem({ card, campaigns, enrolledIds, onToggleEnroll,
           ) : (
             <p className="py-3 text-sm text-slate-400">暂时还没有收录这张卡的活动</p>
           )}
-          <div className="border-t border-slate-100 py-2.5 text-right">
-            <button type="button" onClick={onRemove} className="text-xs text-slate-400">
+          <div className="flex items-center justify-between gap-3 border-t border-slate-100 py-2.5">
+            <p className="text-[11px] text-slate-400">
+              {campaigns.some((c) => c.sourceType === "社区") && "社区来源的活动来自公开报道，仅供参考"}
+            </p>
+            <button type="button" onClick={onRemove} className="shrink-0 text-xs text-slate-400">
               从卡包移除
             </button>
           </div>

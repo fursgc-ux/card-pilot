@@ -22,3 +22,9 @@ export function formatMoney(money: Money): string {
   });
   return `${SYMBOLS[money.currency]}${text}`;
 }
+
+// 简短写法：整数金额不显示小数，如 US$1,000；有零头时和 formatMoney 一样
+export function formatMoneyShort(money: Money): string {
+  if (money.amount % 100 !== 0) return formatMoney(money);
+  return `${SYMBOLS[money.currency]}${(money.amount / 100).toLocaleString("zh-CN")}`;
+}

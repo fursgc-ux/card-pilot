@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { cardById } from "@/data/mock/cards";
+import { cardById } from "@/lib/cards";
 import type { TransactionRecord } from "@/lib/types";
 
 interface Props {

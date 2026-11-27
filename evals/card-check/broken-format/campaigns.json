@@ -1,0 +1,43 @@
+[
+  {
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 2
+    },
+    "region": [
+      "境外"
+    ],
+    "channels": [
+      "线下"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "不需要",
+    "startDate": "2026-10-01",
+    "endDate": "2026/12/31",
+    "source": {
+      "url": "https://example.com/terms",
+      "type": "官方",
+      "verifiedAt": "2026-11-20"
+    },
+    "id": "demo-format",
+    "title": "格式错的活动",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "demo-a"
+      ]
+    },
+    "caps": [
+      {
+        "per": "月",
+        "amount": {
+          "amount": 20000,
+          "currency": "CNY"
+        }
+      }
+    ]
+  }
+]

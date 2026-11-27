@@ -1,5 +1,5 @@
 import { faceOf } from "@/data/mock/card-faces";
-import { cardById } from "@/data/mock/cards";
+import { cardById } from "@/lib/cards";
 import { formatMoney } from "@/lib/money";
 import type { CashbackKind, TransactionRecord, TransactionSource, TransactionStatus } from "@/lib/types";
 import CardThumb from "../cards/CardThumb";

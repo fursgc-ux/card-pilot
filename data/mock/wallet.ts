@@ -25,12 +25,12 @@ export interface WalletCard {
 
 export const walletCards: WalletCard[] = [
   {
-    id: "icbc-travel",
+    id: "icbc-travel-visa-gold",
     bank: "中国工商银行",
     name: "环球旅行 Plus 金卡",
     network: "VISA",
     last4: "7731",
-    face: faceOf("icbc-travel"),
+    face: faceOf("icbc-travel-visa-gold"),
     savedThisMonth: { amount: 0, currency: "CNY" },
     campaign: {
       title: "境外消费 2% 返现",
@@ -39,12 +39,12 @@ export const walletCards: WalletCard[] = [
     },
   },
   {
-    id: "ccb-study",
+    id: "ccb-study-visa-platinum",
     bank: "中国建设银行",
     name: "畅享留学白金卡",
     network: "VISA",
     last4: "2046",
-    face: faceOf("ccb-study"),
+    face: faceOf("ccb-study-visa-platinum"),
     savedThisMonth: { amount: 1363, currency: "CNY" },
     campaign: {
       title: "餐饮商超 5% 返现",
@@ -53,12 +53,12 @@ export const walletCards: WalletCard[] = [
     },
   },
   {
-    id: "boc-aud",
+    id: "boc-zhuojun-visa-aud",
     bank: "中国银行",
     name: "卓隽留学卡",
     network: "VISA",
     last4: "5520",
-    face: faceOf("boc-aud"),
+    face: faceOf("boc-zhuojun-visa-aud"),
     savedThisMonth: { amount: 0, currency: "CNY" },
     campaign: {
       title: "境外笔笔返 1%",
@@ -69,4 +69,4 @@ export const walletCards: WalletCard[] = [
 ];
 
 // 首页打开时放在正中间的卡
-export const defaultActiveCardId = "ccb-study";
+export const defaultActiveCardId = "ccb-study-visa-platinum";

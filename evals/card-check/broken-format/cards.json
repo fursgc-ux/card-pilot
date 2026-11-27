@@ -1,0 +1,18 @@
+[
+  {
+    "id": "demo-a",
+    "bank": "示例银行",
+    "name": "示例卡 demo-a",
+    "short": "示例",
+    "network": "Visa",
+    "billing": {
+      "mode": "多币种"
+    },
+    "fxFeeRate": 0,
+    "source": {
+      "url": "https://example.com/terms",
+      "type": "官方",
+      "verifiedAt": "2026-11-20"
+    }
+  }
+]

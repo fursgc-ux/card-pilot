@@ -1,0 +1,945 @@
+[
+  {
+    "id": "ccb-changxiang-1pct",
+    "title": "畅享卡境外笔笔 1% 返现",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "ccb-study-visa-platinum",
+        "ccb-muse-visa"
+      ]
+    },
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "caps": [
+      {
+        "per": "笔",
+        "amount": {
+          "amount": 2000,
+          "currency": "CNY"
+        }
+      },
+      {
+        "per": "月",
+        "amount": {
+          "amount": 20000,
+          "currency": "CNY"
+        }
+      }
+    ],
+    "countBy": "户",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "不需要",
+    "quota": "每月活动总资金池 300 万元",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "appPath": "中国建设银行 App → 信用卡申请 → 畅享留学卡 → 权益介绍 → 境外消费笔笔 1% 返现",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "畅享留学卡、畅享 MUSE 卡都能参加；须走 Visa 清算网络；不含支付宝、财付通等第三方支付、分期和批量代扣；低于 1 元的交易不返；退货会扣回返现；账单显示为 CCB CX MUSE 1pct Rebate"
+  },
+  {
+    "id": "ccb-study-dining-5pct",
+    "title": "境外餐饮商超笔笔 5% 返现",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "ccb-study-visa-platinum"
+      ]
+    },
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.05
+    },
+    "caps": [
+      {
+        "per": "笔",
+        "amount": {
+          "amount": 5000,
+          "currency": "CNY"
+        }
+      },
+      {
+        "per": "月",
+        "amount": {
+          "amount": 10000,
+          "currency": "CNY"
+        }
+      }
+    ],
+    "countBy": "户",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": {
+        "categories": [
+          "餐饮",
+          "超市"
+        ]
+      }
+    },
+    "needEnroll": "需要",
+    "quota": "每月资金池 25 万元，用完即止",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "appPath": "中国建设银行 App → 信用卡 → 最新优惠 → 更多 → 畅享留学卡专属留学返现",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "畅享留学卡专属，在建行 App 报名；商户类别码 5411、5422、5441、5451、5462、5499、5811、5812、5813、5814、5921"
+  },
+  {
+    "id": "ccb-study-tuition-500",
+    "title": "境外教育租房单笔满 ¥25,000 返 ¥500",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "ccb-study-visa-platinum"
+      ]
+    },
+    "kind": "满额返",
+    "reward": {
+      "type": "固定金额",
+      "amount": {
+        "amount": 50000,
+        "currency": "CNY"
+      }
+    },
+    "threshold": {
+      "amount": {
+        "amount": 2500000,
+        "currency": "CNY"
+      },
+      "basis": "单笔"
+    },
+    "caps": [
+      {
+        "per": "月",
+        "amount": {
+          "amount": 50000,
+          "currency": "CNY"
+        }
+      }
+    ],
+    "countBy": "户",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上"
+    ],
+    "merchants": {
+      "include": {
+        "categories": [
+          "教育",
+          "留学租房"
+        ]
+      }
+    },
+    "needEnroll": "需要",
+    "quota": "每月资金池 10 万元，用完即止",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "appPath": "中国建设银行 App → 信用卡 → 最新优惠 → 更多 → 畅享留学卡专属留学返现",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "畅享留学卡专属，在建行 App 报名，每月限享一次；商户类别码 8220、8211、8241、8244、8249、8299、6513"
+  },
+  {
+    "id": "icbc-travel-gold-2pct",
+    "title": "境外消费 2% 返现（金卡）",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "icbc-travel-visa-gold"
+      ]
+    },
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.02
+    },
+    "caps": [
+      {
+        "per": "月",
+        "amount": {
+          "amount": 20000,
+          "currency": "CNY"
+        }
+      },
+      {
+        "per": "年",
+        "amount": {
+          "amount": 200000,
+          "currency": "CNY"
+        }
+      }
+    ],
+    "countBy": "户",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "未确认",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://m.icbc.com.cn/page/721857213684400152.html",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "是否需要报名、第三方支付是否计入，官方页面没写，待在工银e生活核实"
+  },
+  {
+    "id": "icbc-travel-platinum-2pct",
+    "title": "境外消费 2% 返现（白金卡）",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "icbc-travel-visa-platinum"
+      ]
+    },
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.02
+    },
+    "caps": [
+      {
+        "per": "月",
+        "amount": {
+          "amount": 50000,
+          "currency": "CNY"
+        }
+      },
+      {
+        "per": "年",
+        "amount": {
+          "amount": 500000,
+          "currency": "CNY"
+        }
+      }
+    ],
+    "countBy": "户",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "未确认",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://m.icbc.com.cn/page/721857213684400152.html",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "是否需要报名、第三方支付是否计入，官方页面没写，待在工银e生活核实"
+  },
+  {
+    "id": "abc-mc-global-1pct",
+    "title": "境外笔笔返 1%",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "abc-mc-global-usd"
+      ]
+    },
+    "kind": "笔笔返",
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "region": [
+      "境外"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "未确认",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://www.abchina.com/cn/CreditCard/ApplyCard/cardinfo/202405/t20240513_2420855.htm",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "需经万事达网络消费，无返现上限；旧版官方细则写明支付宝、财付通等第三方支付不计入"
+  },
+  {
+    "kind": "笔笔返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "需要",
+    "id": "boc-zhuojun-1pct",
+    "title": "境外笔笔返 1% 消费金",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "boc-zhuojun-visa-aud"
+      ]
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "startDate": "2026-04-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://www.bjnews.com.cn/detail/1793189345129721.html",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "示例数据。每月不设上限；返的是消费金；非 Visa 渠道、第三方快捷支付不参加"
+  },
+  {
+    "kind": "笔笔返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "未确认",
+    "id": "icbc-study-gold-1pct",
+    "title": "境外笔笔返 1%（金卡）",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "icbc-study-visa-gold"
+      ]
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "caps": [
+      {
+        "per": "周",
+        "amount": {
+          "amount": 5000,
+          "currency": "CNY"
+        }
+      },
+      {
+        "per": "月",
+        "amount": {
+          "amount": 20000,
+          "currency": "CNY"
+        }
+      }
+    ],
+    "countBy": "卡",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://m.icbc.com.cn/page/721852968415412232.html",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "比例和上限来自工行官网；有效期来自媒体；资金有限，先到先得"
+  },
+  {
+    "kind": "笔笔返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "未确认",
+    "id": "icbc-study-platinum-1pct",
+    "title": "境外笔笔返 1%（白金卡）",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "icbc-study-visa-platinum"
+      ]
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "caps": [
+      {
+        "per": "周",
+        "amount": {
+          "amount": 12500,
+          "currency": "CNY"
+        }
+      },
+      {
+        "per": "月",
+        "amount": {
+          "amount": 50000,
+          "currency": "CNY"
+        }
+      }
+    ],
+    "countBy": "卡",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://m.icbc.com.cn/page/721852968415412232.html",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "比例和上限来自工行官网；有效期来自媒体；资金有限，先到先得"
+  },
+  {
+    "kind": "满额返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": {
+        "categories": [
+          "教育"
+        ]
+      }
+    },
+    "needEnroll": "未确认",
+    "id": "icbc-study-tuition-100usd",
+    "title": "境外学费单笔超 5000 美元返 100 美元",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "icbc-study-visa-gold",
+        "icbc-study-visa-platinum"
+      ]
+    },
+    "reward": {
+      "type": "固定金额",
+      "amount": {
+        "amount": 10000,
+        "currency": "USD"
+      }
+    },
+    "threshold": {
+      "amount": {
+        "amount": 500000,
+        "currency": "USD"
+      },
+      "basis": "单笔"
+    },
+    "caps": [
+      {
+        "per": "年",
+        "amount": {
+          "amount": 10000,
+          "currency": "USD"
+        }
+      }
+    ],
+    "countBy": "卡",
+    "startDate": "2026-01-01",
+    "endDate": "2026-12-31",
+    "stackableWith": [
+      "icbc-study-gold-1pct",
+      "icbc-study-platinum-1pct"
+    ],
+    "source": {
+      "url": "https://m.icbc.com.cn/page/721852968415412232.html",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "每卡每年一次，可与 1% 叠加；有效期来自媒体"
+  },
+  {
+    "kind": "笔笔返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "需要",
+    "id": "cmb-visa-applepay-1pct",
+    "title": "Apple Pay 境外线下笔笔 1%",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "cmb-allcurrency-visa"
+      ]
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "caps": [
+      {
+        "per": "活动期",
+        "amount": {
+          "amount": 10000,
+          "currency": "CNY"
+        }
+      }
+    ],
+    "countBy": "户",
+    "startDate": "2026-01-15",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://www.yicai.com/news/103005713.html",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "示例数据。需在掌上生活领报名券；单户最多返 100 元；结束日期为演示假设"
+  },
+  {
+    "kind": "笔笔返",
+    "region": [
+      "亚洲（含港澳台）",
+      "澳大利亚",
+      "新西兰"
+    ],
+    "channels": [
+      "线下",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "需要",
+    "id": "cmb-visa-destination-1pct",
+    "title": "指定目的地线下 1%",
+    "scope": {
+      "level": "卡",
+      "cardIds": [
+        "cmb-allcurrency-visa"
+      ]
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "caps": [
+      {
+        "per": "活动期",
+        "amount": {
+          "amount": 50000,
+          "currency": "CNY"
+        }
+      }
+    ],
+    "countBy": "户",
+    "startDate": "2026-10-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://c.m.163.com/news/a/KU4KNLVC0519BND1.html",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "示例数据。限 Visa 芯片卡，需报名；不走支付宝、微信；上限取自其他媒体；结束日期为演示假设"
+  },
+  {
+    "kind": "笔笔返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "需要",
+    "id": "boc-visa-offline-3pct",
+    "title": "中行 Visa 境外线下笔笔 3% 消费金",
+    "scope": {
+      "level": "银行",
+      "bank": "中国银行"
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.03
+    },
+    "caps": [
+      {
+        "per": "月",
+        "amount": {
+          "amount": 3000,
+          "currency": "USD"
+        }
+      }
+    ],
+    "countBy": "户",
+    "quota": "每月 Visa 渠道奖励池 20.8 万美元，先到先得",
+    "startDate": "2026-04-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://www.bjnews.com.cn/detail/1793189345129721.html",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "示例数据。限中行 Visa 卡，“有机会”获得"
+  },
+  {
+    "kind": "超额返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": {
+        "categories": [
+          "教育",
+          "留学租房"
+        ],
+        "names": [
+          "Flywire",
+          "Western Union/Convera"
+        ]
+      }
+    },
+    "needEnroll": "需要",
+    "id": "boc-visa-study-6pct",
+    "title": "留学缴费、租房超过 1000 美元部分返 6%",
+    "scope": {
+      "level": "银行",
+      "bank": "中国银行"
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.06
+    },
+    "threshold": {
+      "amount": {
+        "amount": 100000,
+        "currency": "USD"
+      },
+      "basis": "月累计"
+    },
+    "caps": [
+      {
+        "per": "月",
+        "amount": {
+          "amount": 15000,
+          "currency": "USD"
+        }
+      }
+    ],
+    "countBy": "户",
+    "startDate": "2026-04-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://www.bjnews.com.cn/detail/1790598331129645.html",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "示例数据。限中行 Visa 卡，以商户类别码为准"
+  },
+  {
+    "kind": "超额返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": {
+        "categories": [
+          "机票",
+          "酒店"
+        ]
+      }
+    },
+    "needEnroll": "需要",
+    "id": "boc-visa-travel-6pct",
+    "title": "机票酒店超过 700 美元部分返 6%",
+    "scope": {
+      "level": "银行",
+      "bank": "中国银行"
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.06
+    },
+    "threshold": {
+      "amount": {
+        "amount": 70000,
+        "currency": "USD"
+      },
+      "basis": "月累计"
+    },
+    "caps": [
+      {
+        "per": "月",
+        "amount": {
+          "amount": 3000,
+          "currency": "USD"
+        }
+      }
+    ],
+    "countBy": "户",
+    "quota": "按累计金额从高到低排序，每月奖励池 1.55 万美元",
+    "startDate": "2026-04-16",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://www.bjnews.com.cn/detail/1793189345129721.html",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "示例数据。限中行 Visa 卡"
+  },
+  {
+    "kind": "超额返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "线下",
+      "线上",
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "需要",
+    "id": "boc-visa-monthly-3pct",
+    "title": "单月消费超过 1500 美元部分返 3%",
+    "scope": {
+      "level": "银行",
+      "bank": "中国银行"
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.03
+    },
+    "threshold": {
+      "amount": {
+        "amount": 150000,
+        "currency": "USD"
+      },
+      "basis": "月累计"
+    },
+    "caps": [
+      {
+        "per": "月",
+        "amount": {
+          "amount": 18000,
+          "currency": "USD"
+        }
+      }
+    ],
+    "countBy": "户",
+    "quota": "活动期奖励池 82 万美元，先到先得",
+    "startDate": "2026-10-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://www.bjnews.com.cn/detail/1793189345129721.html",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "示例数据。限中行 Visa 卡"
+  },
+  {
+    "kind": "首笔返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "需要",
+    "id": "boc-visa-applepay-first",
+    "title": "Apple Pay 首笔返 100%（最高 5 美元）",
+    "scope": {
+      "level": "银行",
+      "bank": "中国银行"
+    },
+    "reward": {
+      "type": "固定金额",
+      "amount": {
+        "amount": 500,
+        "currency": "USD"
+      }
+    },
+    "caps": [
+      {
+        "per": "活动期",
+        "amount": {
+          "amount": 500,
+          "currency": "USD"
+        }
+      }
+    ],
+    "countBy": "户",
+    "quota": "每月奖励池 5 万美元",
+    "startDate": "2026-07-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://tech.ifeng.com/c/8xniYvw5mP3",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "示例数据。实际按订单金额 100% 返，最高 5 美元，小额订单返得少；限中行 Visa 卡，需先绑卡再报名"
+  },
+  {
+    "kind": "笔笔返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "需要",
+    "id": "boc-visa-applepay-1pct",
+    "title": "Apple Pay 笔笔 1%（每月最高 15 美元）",
+    "scope": {
+      "level": "银行",
+      "bank": "中国银行"
+    },
+    "reward": {
+      "type": "比例",
+      "rate": 0.01
+    },
+    "caps": [
+      {
+        "per": "月",
+        "amount": {
+          "amount": 1500,
+          "currency": "USD"
+        }
+      }
+    ],
+    "countBy": "户",
+    "quota": "每月奖励池 4.6 万美元",
+    "startDate": "2026-07-01",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://tech.ifeng.com/c/8xniYvw5mP3",
+      "type": "社区",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "示例数据。限中行 Visa 卡"
+  },
+  {
+    "kind": "首笔返",
+    "region": [
+      "境外（含港澳台）"
+    ],
+    "channels": [
+      "Apple Pay"
+    ],
+    "merchants": {
+      "include": "不限"
+    },
+    "needEnroll": "未确认",
+    "id": "mc-applepay-first-5usd",
+    "title": "万事达 Apple Pay 绑卡后境外消费最高返 5 美元",
+    "scope": {
+      "level": "渠道",
+      "channel": "Mastercard"
+    },
+    "reward": {
+      "type": "固定金额",
+      "amount": {
+        "amount": 500,
+        "currency": "USD"
+      }
+    },
+    "caps": [
+      {
+        "per": "活动期",
+        "amount": {
+          "amount": 500,
+          "currency": "USD"
+        }
+      }
+    ],
+    "countBy": "卡",
+    "startDate": "2026-04-16",
+    "endDate": "2026-12-31",
+    "source": {
+      "url": "https://mcomp.com.cn/citic/showOfferH5OfferList/?category=137&categoryname=%E7%9B%AE%E7%9A%84%E5%9C%B0&secondcon=152",
+      "type": "官方",
+      "verifiedAt": "2026-11-27"
+    },
+    "notes": "限中国内地发行的万事达卡；7 月 21 日条款调整过，新细则未核实"
+  }
+]
