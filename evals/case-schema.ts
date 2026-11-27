@@ -37,7 +37,8 @@ const contextSchema = z.object({
 // 模型应该从用户原话里抽出的字段
 const fieldsSchema = z.object({
   amount: moneySchema.optional(),
-  merchant: z.string().optional(),
+  // null：用户没说店名，模型应该填空（B16）；不写：这道题不考商户
+  merchant: z.string().nullable().optional(),
   category: z.enum(MERCHANT_CATEGORIES).optional(),
   region: z.string().default("澳大利亚"),
   channel: z.enum(["线下", "线上"]).optional(),

@@ -239,7 +239,7 @@
       "intent": "大额",
       "fields": {
         "amount": { "amount": 199900, "currency": "AUD" },
-        "merchant": "Apple",
+        "merchant": null,
         "category": "电子产品"
       },
       "askBack": true,
@@ -363,7 +363,7 @@
       "intent": "日常",
       "fields": {
         "amount": { "amount": 6000, "currency": "NZD" },
-        "merchant": "皇后镇餐厅",
+        "merchant": null,
         "category": "餐饮",
         "region": "新西兰",
         "channel": "线下",

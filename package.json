@@ -13,6 +13,8 @@
     "eval": "tsx scripts/eval.ts"
   },
   "dependencies": {
+    "@ai-sdk/deepseek": "^3.0.91",
+    "ai": "^7.0.183",
     "next": "16.4.6",
     "react": "19.3.0",
     "react-dom": "19.3.0",
