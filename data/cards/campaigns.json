@@ -338,12 +338,13 @@
     },
     "startDate": "2026-04-01",
     "endDate": "2026-12-31",
+    "exclusiveWith": "全部",
     "source": {
       "url": "https://www.bjnews.com.cn/detail/1793189345129721.html",
       "type": "社区",
       "verifiedAt": "2026-11-27"
     },
-    "notes": "示例数据。每月不设上限；返的是消费金；非 Visa 渠道、第三方快捷支付不参加"
+    "notes": "示例数据。每月不设上限；返的是消费金；非 Visa 渠道、第三方快捷支付不参加；中行原文：不同活动分别执行，不能自行认定同一笔交易可以叠加"
   },
   {
     "kind": "笔笔返",
@@ -502,10 +503,6 @@
     "countBy": "卡",
     "startDate": "2026-01-01",
     "endDate": "2026-12-31",
-    "stackableWith": [
-      "icbc-study-gold-1pct",
-      "icbc-study-platinum-1pct"
-    ],
     "source": {
       "url": "https://m.icbc.com.cn/page/721852968415412232.html",
       "type": "官方",
@@ -638,12 +635,13 @@
     "quota": "每月 Visa 渠道奖励池 20.8 万美元，先到先得",
     "startDate": "2026-04-01",
     "endDate": "2026-12-31",
+    "exclusiveWith": "全部",
     "source": {
       "url": "https://www.bjnews.com.cn/detail/1793189345129721.html",
       "type": "社区",
       "verifiedAt": "2026-11-27"
     },
-    "notes": "示例数据。限中行 Visa 卡，“有机会”获得"
+    "notes": "示例数据。限中行 Visa 卡，“有机会”获得；中行原文：不同活动分别执行，不能自行认定同一笔交易可以叠加"
   },
   {
     "kind": "超额返",
@@ -697,12 +695,13 @@
     "countBy": "户",
     "startDate": "2026-04-01",
     "endDate": "2026-12-31",
+    "exclusiveWith": "全部",
     "source": {
       "url": "https://www.bjnews.com.cn/detail/1790598331129645.html",
       "type": "社区",
       "verifiedAt": "2026-11-27"
     },
-    "notes": "示例数据。限中行 Visa 卡，以商户类别码为准"
+    "notes": "示例数据。限中行 Visa 卡，以商户类别码为准；中行原文：不同活动分别执行，不能自行认定同一笔交易可以叠加"
   },
   {
     "kind": "超额返",
@@ -753,12 +752,13 @@
     "quota": "按累计金额从高到低排序，每月奖励池 1.55 万美元",
     "startDate": "2026-04-16",
     "endDate": "2026-12-31",
+    "exclusiveWith": "全部",
     "source": {
       "url": "https://www.bjnews.com.cn/detail/1793189345129721.html",
       "type": "社区",
       "verifiedAt": "2026-11-27"
     },
-    "notes": "示例数据。限中行 Visa 卡"
+    "notes": "示例数据。限中行 Visa 卡；中行原文：不同活动分别执行，不能自行认定同一笔交易可以叠加"
   },
   {
     "kind": "超额返",
@@ -804,12 +804,13 @@
     "quota": "活动期奖励池 82 万美元，先到先得",
     "startDate": "2026-10-01",
     "endDate": "2026-12-31",
+    "exclusiveWith": "全部",
     "source": {
       "url": "https://www.bjnews.com.cn/detail/1793189345129721.html",
       "type": "社区",
       "verifiedAt": "2026-11-27"
     },
-    "notes": "示例数据。限中行 Visa 卡"
+    "notes": "示例数据。限中行 Visa 卡；中行原文：不同活动分别执行，不能自行认定同一笔交易可以叠加"
   },
   {
     "kind": "首笔返",
@@ -849,12 +850,13 @@
     "quota": "每月奖励池 5 万美元",
     "startDate": "2026-07-01",
     "endDate": "2026-12-31",
+    "exclusiveWith": "全部",
     "source": {
       "url": "https://tech.ifeng.com/c/8xniYvw5mP3",
       "type": "社区",
       "verifiedAt": "2026-11-27"
     },
-    "notes": "示例数据。实际按订单金额 100% 返，最高 5 美元，小额订单返得少；限中行 Visa 卡，需先绑卡再报名"
+    "notes": "示例数据。实际按订单金额 100% 返，最高 5 美元，小额订单返得少；限中行 Visa 卡，需先绑卡再报名；中行原文：不同活动分别执行，不能自行认定同一笔交易可以叠加"
   },
   {
     "kind": "笔笔返",
@@ -891,12 +893,13 @@
     "quota": "每月奖励池 4.6 万美元",
     "startDate": "2026-07-01",
     "endDate": "2026-12-31",
+    "exclusiveWith": "全部",
     "source": {
       "url": "https://tech.ifeng.com/c/8xniYvw5mP3",
       "type": "社区",
       "verifiedAt": "2026-11-27"
     },
-    "notes": "示例数据。限中行 Visa 卡"
+    "notes": "示例数据。限中行 Visa 卡；中行原文：不同活动分别执行，不能自行认定同一笔交易可以叠加"
   },
   {
     "kind": "首笔返",

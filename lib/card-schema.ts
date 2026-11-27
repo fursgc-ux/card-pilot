@@ -42,9 +42,9 @@ const sourceSchema = z
 const requiredText = (message: string) =>
   z.string({ error: message }).min(1, { error: message });
 
-const idSchema = z
-  .string()
-  .regex(/^[a-z0-9-]+$/, { error: "id 只用小写字母、数字和横线，如 ccb-study" });
+const idSchema = z.string().regex(/^[a-z0-9-]+$/, {
+  error: "id 只用小写字母、数字和横线，如 ccb-study",
+});
 
 // ---------- 卡 ----------
 
@@ -62,11 +62,15 @@ export const cardSchema = z.object({
   bank: requiredText("要写发卡银行"),
   name: requiredText("要写卡片名称"),
   short: requiredText("要写银行简称，如“建行”"),
-  network: z.enum(["Visa", "Mastercard"], { error: "卡组织只收 Visa 或 Mastercard" }),
+  network: z.enum(["Visa", "Mastercard"], {
+    error: "卡组织只收 Visa 或 Mastercard",
+  }),
   billing: billingSchema,
   fxFeeRate: z.union([rateSchema, z.literal("未确认")]), // 货币转换费率，如 1.5% 写 0.015；不清楚填"未确认"
   // 能不能绑 Apple Pay 在境外用。万事达卡 2026 年 4 月才开放，且首批只有部分银行，不能默认都能
-  applePay: z.boolean({ error: "要写这张卡能不能绑 Apple Pay（true 或 false）" }),
+  applePay: z.boolean({
+    error: "要写这张卡能不能绑 Apple Pay（true 或 false）",
+  }),
   source: sourceSchema,
 });
 
@@ -124,7 +128,9 @@ export const campaignSchema = z
     caps: z.array(capSchema).default([]), // 没有上限就不写
     // 上限按单张卡算，还是同一个人名下的卡合计。有上限时必填
     countBy: z.enum(["卡", "户"]).optional(),
-    region: z.array(z.string().min(1)).min(1, { error: "要写适用地区，如“境外”" }),
+    region: z
+      .array(z.string().min(1))
+      .min(1, { error: "要写适用地区，如“境外”" }),
     channels: z
       .array(z.enum(["线下", "线上", "Apple Pay"]))
       .min(1, { error: "要写适用的消费方式" }),
@@ -151,7 +157,9 @@ export const campaignSchema = z
     quota: z.string().optional(), // 名额或奖池说明，如"每月前 1 万名"
     startDate: isoDate,
     endDate: isoDate,
-    stackableWith: z.array(idSchema).default([]), // 能和哪些活动叠加
+    // 不能和哪些活动同一笔一起拿。默认都能叠加，条款写明"不与 XX 同享"的才填活动 id；
+    // 条款写明不和任何活动叠加（如中行"不能自行认定同一笔交易可以叠加"）的写 "全部"
+    exclusiveWith: z.union([z.literal("全部"), z.array(idSchema)]).default([]),
     source: sourceSchema,
     notes: z.string().optional(), // 条款里其他要提醒用户的事
   })

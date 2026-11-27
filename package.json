@@ -7,7 +7,9 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "check:cards": "tsx scripts/check-cards.ts"
+    "check:cards": "tsx scripts/check-cards.ts",
+    "test": "tsx --test \"lib/**/*.test.ts\"",
+    "recommend": "tsx scripts/recommend.ts"
   },
   "dependencies": {
     "next": "16.4.6",

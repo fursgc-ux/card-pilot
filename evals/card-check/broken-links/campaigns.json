@@ -188,7 +188,7 @@
       "level": "银行",
       "bank": "别的银行"
     },
-    "stackableWith": [
+    "exclusiveWith": [
       "demo-nope"
     ]
   }
