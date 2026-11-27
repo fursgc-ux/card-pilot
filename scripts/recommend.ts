@@ -7,6 +7,7 @@
 // 用户的卡和报名情况取自 data/mock/cards.ts（项目主人的三张卡）。
 
 import { campaigns, cards } from "../lib/cards";
+import { merchantNotes } from "../lib/merchants";
 import { appToday, melbourneToday } from "../lib/dates";
 import { fetchFxRates, rateOf } from "../lib/fx";
 import {
@@ -83,7 +84,12 @@ async function main() {
     enrolledCampaignIds: initialEnrolledCampaignIds,
     usage: {},
   };
-  const result = recommend(query, state, { cards, campaigns }, fx);
+  const result = recommend(
+    query,
+    state,
+    { cards, campaigns, merchantNotes },
+    fx,
+  );
 
   const cardName = (id: string) => {
     const card = cards.find((c) => c.id === id)!;

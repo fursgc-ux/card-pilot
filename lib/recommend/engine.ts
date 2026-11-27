@@ -8,6 +8,7 @@ import type { CampaignRecord, CardRecord } from "../card-schema";
 import { campaignsForCard } from "../card-library";
 import { convert, type FxTable } from "../fx";
 import type { Currency, Money } from "../money";
+import { findMerchantNote, type MerchantNote } from "../merchants";
 import { campaignMatches } from "./match";
 import { computeReward, usageKey } from "./reward";
 import type {
@@ -22,6 +23,20 @@ import type {
 export interface Library {
   cards: CardRecord[];
   campaigns: CampaignRecord[];
+  merchantNotes?: MerchantNote[]; // 商户备注表（lib/merchants.ts），不传就不提醒
+}
+
+// 活动是按商户类别认的（不是点名的商户），而这家商户在这个类别上可能不算数：返回提醒
+function categoryDoubt(
+  campaign: CampaignRecord,
+  query: SpendQuery,
+  notes: MerchantNote[] | undefined,
+): string | null {
+  const include = campaign.merchants.include;
+  if (include === "不限" || !query.category) return null;
+  if (!include.categories.includes(query.category)) return null;
+  const note = findMerchantNote(notes ?? [], query.merchant);
+  return note?.doubtfulCategories.includes(query.category) ? note.note : null;
 }
 
 const cny = (amount: number): Money => ({ amount, currency: "CNY" });
@@ -194,6 +209,11 @@ export function evaluateCard(
 
   const fee = fxFee?.amount ?? 0;
   const rewards = picked.map((p) => p.line);
+  // 算进去的活动照常算（用户多半还是会刷这张），但提醒可能拿不到（B20）
+  for (const { campaign } of picked) {
+    const doubt = categoryDoubt(campaign, query, library.merchantNotes);
+    if (doubt) warnings.push(`${doubt}，"${campaign.title}"可能拿不到`);
+  }
   const ifEnrolled = pickStack([...counted, ...notEnrolled]).picked.map(
     (p) => p.line,
   );

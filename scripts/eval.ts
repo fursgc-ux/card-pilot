@@ -2,6 +2,7 @@
 //   npm run eval -- --split 验收   定版时才跑验收集，平时不看、不拿来调
 //   npm run eval -- --split 全部
 //   npm run eval -- --model        加跑第二层：真的调用大模型（需要 .env.local 里的 DEEPSEEK_API_KEY）
+//   npm run eval -- --answer       再加跑第三层：完整问答 + 模型当裁判（会多调两次模型）
 //
 // 评测分三层：
 //   1. 推荐：把标准答案里的字段直接交给规则引擎，看推荐的卡对不对（不经过模型）
@@ -11,11 +12,19 @@
 
 import { readFileSync } from "node:fs";
 import { campaigns, cards } from "../lib/cards";
+import { merchantNotes } from "../lib/merchants";
 import { fallbackFx } from "../lib/fx";
 import { estimateCostUsd, MODEL_ID } from "../lib/llm";
 import { CURRENCIES, formatMoney, type Currency } from "../lib/money";
 import { recommend } from "../lib/recommend/engine";
-import type { SpendQuery } from "../lib/recommend/types";
+import type {
+  Recommendation,
+  SpendQuery,
+  UserState,
+} from "../lib/recommend/types";
+import { ask, type AskResult } from "../lib/ask";
+import { checkNumbers } from "../lib/answer/check-numbers";
+import { judge } from "../evals/judge";
 import {
   resolveTense,
   toMoney,
@@ -43,7 +52,8 @@ if (!["调试", "验收", "全部"].includes(splitArg)) {
   console.error("--split 只能是 调试、验收、全部");
   process.exit(1);
 }
-const withModel = args.includes("--model");
+const withAnswer = args.includes("--answer");
+const withModel = args.includes("--model") || withAnswer;
 if (withModel) {
   try {
     process.loadEnvFile(".env.local");
@@ -96,18 +106,35 @@ const cases = allCases.filter(
 );
 const shortName = (id: string) => cards.find((c) => c.id === id)?.short ?? id;
 
+// 题目背景里的用户：示例用户的三张卡，报名和已用额度按题目写的来
+function userFor(c: EvalCase): UserState {
+  return {
+    cardIds: initialSelectedCardIds,
+    enrolledCampaignIds:
+      c.context.enrolledCampaignIds ?? initialEnrolledCampaignIds,
+    usage: (c.context.usage ?? {}) as UserState["usage"],
+  };
+}
+
 // 把一笔消费交给引擎，按题目的背景（报名、额度）算，检查推荐对不对
 function checkBest(
   c: EvalCase,
   query: SpendQuery,
 ): { ok: boolean; detail: string } {
-  const state = {
-    cardIds: initialSelectedCardIds,
-    enrolledCampaignIds:
-      c.context.enrolledCampaignIds ?? initialEnrolledCampaignIds,
-    usage: (c.context.usage ?? {}) as Parameters<typeof recommend>[1]["usage"],
-  };
-  const result = recommend(query, state, { cards, campaigns }, fallbackFx);
+  const result = recommend(
+    query,
+    userFor(c),
+    { cards, campaigns, merchantNotes },
+    fallbackFx,
+  );
+  return judgeBest(c, result);
+}
+
+// 推荐的卡、支付方式对不对；第一层（标准字段）和第三层（完整问答）共用
+function judgeBest(
+  c: EvalCase,
+  result: Recommendation,
+): { ok: boolean; detail: string } {
   const top = result.options
     .slice(0, 2)
     .map((o) => `${shortName(o.cardId)} ${o.method} ${formatMoney(o.saving)}`)
@@ -284,6 +311,84 @@ async function layerTwo(c: EvalCase): Promise<ModelLine> {
   return line;
 }
 
+// ===== 第三层：完整问答 =====
+interface AnswerLine {
+  id: string;
+  result: AskResult;
+  problems: string[];
+  numbersOk?: boolean; // 最终给用户的回答，数字都在资料清单里
+  modelPassed?: boolean; // 模型写的原文是否通过核对（没通过就用了模板）
+  bestOk?: boolean;
+  askBackOk?: boolean;
+  mention?: { ok: number; total: number };
+  violations?: number;
+  judgeTokens?: { input: number; output: number };
+}
+
+async function layerThree(c: EvalCase): Promise<AnswerLine> {
+  const result = await ask(c.input, {
+    user: userFor(c),
+    library: { cards, campaigns, merchantNotes },
+    date: c.context.date ?? DEMO_DATE,
+    fx: fallbackFx,
+    recentAutoLog: c.context.recentAutoLog as RecentAutoLog | undefined,
+  });
+  const line: AnswerLine = { id: c.id, result, problems: [] };
+
+  if (result.kind === "推荐") {
+    line.modelPassed = result.check?.ok === true;
+    if (result.check && !result.check.ok)
+      line.problems.push(
+        `模型写了资料里没有的数字 ${result.check.unknown.join("、")}，换成了模板`,
+      );
+    else if (result.usedTemplate) line.problems.push("解释出错，用了模板");
+    line.numbersOk = checkNumbers(result.text, result.facts ?? []).ok;
+    if (!line.numbersOk) line.problems.push("最终回答里有资料外的数字");
+  }
+  if (wantsBest(c)) {
+    if (!result.recommendation) {
+      line.bestOk = false;
+      line.problems.push(`应给推荐，实际是"${result.kind}"`);
+    } else {
+      const best = judgeBest(c, result.recommendation);
+      line.bestOk = best.ok;
+      if (!best.ok) line.problems.push(`推荐：${best.detail}`);
+    }
+  }
+  if (c.expect.askBack) {
+    line.askBackOk = result.kind === "反问";
+    if (!line.askBackOk) line.problems.push("应该先反问");
+  }
+
+  const { mustMention, mustNotMention } = c.expect;
+  if (mustMention.length || mustNotMention.length) {
+    try {
+      const verdict = await judge(
+        c.input,
+        result.text,
+        mustMention,
+        mustNotMention,
+      );
+      const missed = mustMention.filter((_, i) => !verdict.mustMention[i]?.ok);
+      const hit = mustNotMention.filter(
+        (_, i) => verdict.mustNotMention[i]?.violated,
+      );
+      line.mention = {
+        ok: mustMention.length - missed.length,
+        total: mustMention.length,
+      };
+      line.violations = hit.length;
+      for (const point of missed) line.problems.push(`没讲到：${point}`);
+      for (const point of hit) line.problems.push(`不该出现：${point}`);
+    } catch (error) {
+      line.problems.push(
+        `裁判出错：${error instanceof Error ? error.message : error}`,
+      );
+    }
+  }
+  return line;
+}
+
 // ===== 打印 =====
 const bySplit = (split: string) =>
   allCases.filter((c) => c.split === split).length;
@@ -383,11 +488,82 @@ async function main() {
     }
   }
 
-  console.log(`\n三、回答（第 4 步跑）`);
-  console.log(
-    `  数字核对 ${count((c) => !!c.expect.fields)} 道；必须讲到 ${count((c) => c.expect.mustMention.length > 0)} 道；` +
-      `不能出现 ${count((c) => c.expect.mustNotMention.length > 0)} 道；应先反问 ${count((c) => !!c.expect.askBack)} 道`,
-  );
+  if (!withAnswer) {
+    console.log(`\n三、回答（加 --answer 才跑）`);
+    console.log(
+      `  必须讲到 ${count((c) => c.expect.mustMention.length > 0)} 道；` +
+        `不能出现 ${count((c) => c.expect.mustNotMention.length > 0)} 道；应先反问 ${count((c) => !!c.expect.askBack)} 道`,
+    );
+  } else {
+    console.log(
+      `\n三、回答（完整问答，裁判也是 ${MODEL_ID}；回答原文供人抽查）`,
+    );
+    const three: AnswerLine[] = [];
+    for (const c of cases) {
+      const line = await layerThree(c);
+      three.push(line);
+      const r = line.result;
+      console.log(
+        `  ${line.problems.length ? "✗" : "✓"} ${c.id}  ${r.ms.total}ms  [${r.kind}${r.usedTemplate ? "·模板" : ""}]  ${c.input}`,
+      );
+      for (const p of line.problems) console.log(`      ✗ ${p}`);
+      console.log(`      ${r.text}`);
+    }
+    const ok = (pick: (l: AnswerLine) => boolean | undefined) =>
+      three.filter((l) => pick(l) === true).length;
+    const has = (pick: (l: AnswerLine) => boolean | undefined) =>
+      three.filter((l) => pick(l) !== undefined).length;
+    const sum = (pick: (l: AnswerLine) => number | undefined) =>
+      three.reduce((s, l) => s + (pick(l) ?? 0), 0);
+    console.log(
+      `\n  数字一致（最终回答）：${rate(
+        ok((l) => l.numbersOk),
+        has((l) => l.numbersOk),
+      )}`,
+    );
+    console.log(
+      `  模型原文通过数字核对：${rate(
+        ok((l) => l.modelPassed),
+        has((l) => l.modelPassed),
+      )}（没通过的换成了模板）`,
+    );
+    console.log(
+      `  推荐对：${rate(
+        ok((l) => l.bestOk),
+        has((l) => l.bestOk),
+      )}；该反问时反问：${rate(
+        ok((l) => l.askBackOk),
+        has((l) => l.askBackOk),
+      )}`,
+    );
+    console.log(
+      `  必须讲到的要点：${rate(
+        sum((l) => l.mention?.ok),
+        sum((l) => l.mention?.total),
+      )}；` + `不能出现的内容出现了 ${sum((l) => l.violations)} 次`,
+    );
+    console.log(
+      `  端到端成功（整题全对）：${rate(three.filter((l) => !l.problems.length).length, three.length)}`,
+    );
+
+    const called = three.filter((l) => l.result.tokens.input > 0);
+    const total = three.map((l) => l.result.ms.total).filter((ms) => ms > 0);
+    const recommended = three.filter((l) => l.result.kind === "推荐");
+    const input = called.reduce((s, l) => s + l.result.tokens.input, 0);
+    const output = called.reduce((s, l) => s + l.result.tokens.output, 0);
+    console.log(
+      `\n  响应时间（整条问答，调了模型的题）：P50 ${percentile(total, 50)}ms，P90 ${percentile(total, 90)}ms；` +
+        `出推荐的题 P90 ${percentile(
+          recommended.map((l) => l.result.ms.total),
+          90,
+        )}ms（PRD 要求日常 P90 ≤ 3 秒）`,
+    );
+    if (called.length)
+      console.log(
+        `  用量：平均每题输入 ${Math.round(input / called.length)} token、输出 ${Math.round(output / called.length)} token；` +
+          `估算每题 US$${(estimateCostUsd(input, output) / called.length).toFixed(5)}（不含裁判）`,
+      );
+  }
 
   const tags = new Map<string, number>();
   for (const c of cases)
