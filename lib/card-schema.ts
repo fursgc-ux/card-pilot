@@ -3,12 +3,13 @@
 // 不用"类型写一遍、检查再写一遍"。字段的中文说明见 data/cards/README.md。
 
 import { z } from "zod";
+import { CURRENCIES } from "./money";
 
 // ---------- 基础零件 ----------
 
 const isoDate = z.iso.date({ error: "日期要写成 2026-11-30 这样的格式" });
 
-const currencySchema = z.enum(["AUD", "CNY", "USD"]);
+const currencySchema = z.enum(CURRENCIES);
 
 // 金额：最小货币单位的整数 + 币种，如 5800 + AUD 表示 58.00 澳元
 const moneySchema = z.object({

@@ -1,13 +1,22 @@
 // 在命令行里试一笔消费：npm run recommend -- 58 Coles 超市
-// 参数依次是：金额（澳元）、商户名、商户类别（可不填）。
+// 参数依次是：金额、商户名、商户类别（可不填）。
 // 可选：--online 线上消费（默认不能用 Apple Pay，能用时再加 --applepay），
-//       --no-applepay 线下商户不收 Apple Pay，--date 2026-12-05 指定日期。
+//       --no-applepay 线下商户不收 Apple Pay，--date 2026-12-05 指定日期，
+//       --currency NZD 消费币种（默认澳元），--region 新西兰 消费地（默认澳大利亚）。
+// 例：npm run recommend -- 60 皇后镇餐厅 餐饮 --currency NZD --region 新西兰
 // 用户的卡和报名情况取自 data/mock/cards.ts（项目主人的三张卡）。
 
 import { campaigns, cards } from "../lib/cards";
 import { appToday, melbourneToday } from "../lib/dates";
 import { fetchFxRates, rateOf } from "../lib/fx";
-import { formatMoney } from "../lib/money";
+import {
+  CURRENCIES,
+  currencyName,
+  formatMoney,
+  minorPerMajor,
+  type Currency,
+} from "../lib/money";
+
 import { recommend } from "../lib/recommend/engine";
 import {
   MERCHANT_CATEGORIES,
@@ -31,7 +40,9 @@ const option = (name: string) => {
 };
 const dateArg = option("date");
 const positional = args.filter(
-  (a, i) => !a.startsWith("--") && args[i - 1] !== "--date",
+  (a, i) =>
+    !a.startsWith("--") &&
+    !["--date", "--currency", "--region"].includes(args[i - 1]),
 );
 
 const [amountText = "58", merchant = "Coles", categoryText] = positional;
@@ -48,16 +59,21 @@ if (
   process.exit(1);
 }
 const category = categoryText as MerchantCategory | undefined;
+const currency = (option("currency") ?? "AUD").toUpperCase() as Currency;
+if (!CURRENCIES.includes(currency)) {
+  console.error(`币种只能是：${CURRENCIES.join("、")}`);
+  process.exit(1);
+}
 
 const date = dateArg ?? appToday();
 
 async function main() {
   const fx = await fetchFxRates(date, melbourneToday());
   const query = {
-    amount: { amount: Math.round(amount * 100), currency: "AUD" as const },
+    amount: { amount: Math.round(amount * minorPerMajor(currency)), currency },
     merchant,
     category,
-    region: "澳大利亚",
+    region: option("region") ?? "澳大利亚",
     channel: flag("online") ? ("线上" as const) : ("线下" as const),
     applePayAccepted: flag("online") ? flag("applepay") : !flag("no-applepay"),
     date,
@@ -80,7 +96,7 @@ async function main() {
     `\n${formatMoney(query.amount)} · ${merchant}${category ? `（${category}）` : ""} · ${query.channel} · ${date}`,
   );
   console.log(
-    `汇率：${fx.provider} ${fx.date}，1 澳元 ≈ ¥${rateOf("AUD", "CNY", fx).toFixed(2)}，结果为估算\n`,
+    `汇率：${fx.provider} ${fx.date}，1 ${currencyName(currency)} ≈ ¥${rateOf(currency, "CNY", fx).toFixed(currency === "JPY" ? 4 : 2)}，结果为估算\n`,
   );
 
   result.options.forEach((o, i) => {

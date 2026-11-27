@@ -13,7 +13,17 @@ import type { PaymentMethod, SpendQuery, UserState } from "./types";
 const fx: FxTable = {
   date: "2026-12-05",
   base: "AUD",
-  rates: { AUD: 1, CNY: 5, USD: 0.5 },
+  // 纽币、日元也取好算的数：1 澳元 = 1.25 纽币 = 100 日元
+  rates: {
+    AUD: 1,
+    CNY: 5,
+    USD: 0.5,
+    NZD: 1.25,
+    JPY: 100,
+    GBP: 0.5,
+    EUR: 0.6,
+    HKD: 5,
+  },
   provider: "测试汇率",
   isFallback: false,
 };
@@ -69,6 +79,17 @@ describe("汇率换算", () => {
     }); // 0.5 分进成 1 分
   });
 
+  test("日元没有小数：1,000 日元 = 10 澳元 = 1,000 分", () => {
+    assert.deepEqual(
+      convert({ amount: 1000, currency: "JPY" }, "AUD", fx),
+      aud(10),
+    );
+    assert.deepEqual(convert(aud(58), "JPY", fx), {
+      amount: 5800,
+      currency: "JPY",
+    });
+  });
+
   test("接口挂了就用备用汇率，并标出来", async () => {
     const broken = (async () => {
       throw new Error("network down");
@@ -86,7 +107,15 @@ describe("汇率换算", () => {
           amount: 1,
           base: "AUD",
           date: "2026-11-20",
-          rates: { CNY: 4.6, USD: 0.65 },
+          rates: {
+            CNY: 4.6,
+            USD: 0.65,
+            NZD: 1.23,
+            JPY: 109,
+            GBP: 0.51,
+            EUR: 0.61,
+            HKD: 5.35,
+          },
         }),
       );
     }) as unknown as typeof fetch;
@@ -290,6 +319,20 @@ describe("单条活动怎么算", () => {
     const blocked = line(option, "boc-zhuojun-1pct");
     assert.equal(blocked.status, "不可叠加");
     assert.ok(blocked.reasons.some((r) => r.includes("不允许和其他活动叠加")));
+  });
+
+  test("纽币消费（B14）：在新西兰吃饭 NZ$60，建行按人民币入账算 5% + 1%", () => {
+    // NZ$60 = A$48 = ¥240；5% 是 ¥12，1% 是 ¥2.40，一共 ¥14.40
+    const option = run(
+      "ccb-study-visa-platinum",
+      {
+        ...spend(0, { category: "餐饮", region: "新西兰" }),
+        amount: { amount: 6000, currency: "NZD" },
+      },
+      enrolledDining,
+    );
+    assert.deepEqual(option.posted, cny(240));
+    assert.deepEqual(option.saving, cny(14.4));
   });
 
   test("工行留学卡交学费：满额返 US$100 和 1% 一起拿（1% 每周最多 ¥50）", () => {

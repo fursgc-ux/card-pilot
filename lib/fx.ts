@@ -7,7 +7,7 @@
 
 import { z } from "zod";
 import fallbackJson from "@/data/fx/fallback.json";
-import type { Currency, Money } from "./money";
+import { CURRENCIES, minorPerMajor, type Currency, type Money } from "./money";
 
 export interface FxTable {
   date: string; // 这组汇率是哪一天的
@@ -17,14 +17,11 @@ export interface FxTable {
   isFallback: boolean; // 是不是备用汇率
 }
 
+const ratesSchema = z.record(z.enum(CURRENCIES), z.number().positive());
 const fxTableSchema = z.object({
   date: z.iso.date(),
-  base: z.enum(["AUD", "CNY", "USD"]),
-  rates: z.object({
-    AUD: z.number().positive(),
-    CNY: z.number().positive(),
-    USD: z.number().positive(),
-  }),
+  base: z.enum(CURRENCIES),
+  rates: ratesSchema,
   provider: z.string(),
 });
 
@@ -33,11 +30,12 @@ export const fallbackFx: FxTable = {
   isFallback: true,
 };
 
-// 换算金额。金额都是"最小货币单位的整数"，换完四舍五入到分
+// 换算金额。先把最小单位换回主单位（澳元的分 ÷ 100，日元 ÷ 1），换算后再换成目标币种的最小单位，四舍五入
 export function convert(money: Money, to: Currency, fx: FxTable): Money {
   if (money.currency === to) return money;
-  const inBase = money.amount / fx.rates[money.currency];
-  return { amount: Math.round(inBase * fx.rates[to]), currency: to };
+  const major = money.amount / minorPerMajor(money.currency);
+  const target = (major / fx.rates[money.currency]) * fx.rates[to];
+  return { amount: Math.round(target * minorPerMajor(to)), currency: to };
 }
 
 // 1 单位 from 换多少 to，用在说明文字里，如"1 澳元 ≈ 4.58 元"
@@ -47,11 +45,12 @@ export function rateOf(from: Currency, to: Currency, fx: FxTable): number {
 
 // ===== 从接口取汇率 =====
 
-// Frankfurter v1 接口的返回格式：{ amount, base, date, rates: { CNY: 4.58, USD: 0.686 } }
+// Frankfurter v1 接口的返回格式：{ amount, base, date, rates: { CNY: 4.58, USD: 0.686, ... } }
+const QUOTES = CURRENCIES.filter((c) => c !== "AUD");
 const frankfurterSchema = z.object({
   base: z.literal("AUD"),
   date: z.iso.date(),
-  rates: z.object({ CNY: z.number().positive(), USD: z.number().positive() }),
+  rates: z.record(z.enum(QUOTES), z.number().positive()),
 });
 
 // date 是"演示日期"或"今天"。今天和未来的日期取最新汇率；过去的日期取当天的历史汇率，
@@ -63,7 +62,7 @@ export async function fetchFxRates(
   fetchImpl: typeof fetch = fetch,
 ): Promise<FxTable> {
   const path = date < realToday ? date : "latest";
-  const url = `https://api.frankfurter.dev/v1/${path}?base=AUD&symbols=CNY,USD`;
+  const url = `https://api.frankfurter.dev/v1/${path}?base=AUD&symbols=${QUOTES.join(",")}`;
   try {
     const response = await fetchImpl(url, {
       signal: AbortSignal.timeout(3000),
@@ -73,7 +72,7 @@ export async function fetchFxRates(
     return {
       date: data.date,
       base: "AUD",
-      rates: { AUD: 1, CNY: data.rates.CNY, USD: data.rates.USD },
+      rates: { AUD: 1, ...data.rates },
       provider: "欧洲央行参考汇率",
       isFallback: false,
     };
