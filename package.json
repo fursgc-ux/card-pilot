@@ -10,10 +10,13 @@
     "check:cards": "tsx scripts/check-cards.ts",
     "test": "tsx --test \"lib/**/*.test.ts\"",
     "recommend": "tsx scripts/recommend.ts",
-    "eval": "tsx scripts/eval.ts"
+    "eval": "tsx scripts/eval.ts",
+    "try:agent": "tsx scripts/try-agent.ts",
+    "eval:agent": "tsx scripts/eval-agent.ts"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.91",
+    "@ai-sdk/google": "^4.0.128",
     "ai": "^7.0.183",
     "next": "16.4.6",
     "react": "19.3.0",

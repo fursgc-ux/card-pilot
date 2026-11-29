@@ -1,0 +1,30 @@
+[
+  {
+    "id": "G01",
+    "split": "调试",
+    "input": "我想在 JB Hi-Fi 网上买 AirPods Pro 3，用哪张卡最省？",
+    "mustMerchants": ["JB Hi-Fi"],
+    "why": "点名一家：一定要查这家；技术验证时 4 次价格都是 285 澳元"
+  },
+  {
+    "id": "G02",
+    "split": "调试",
+    "input": "想买一台最低配的 13 寸 MacBook Air，在哪买、刷哪张卡最划算？",
+    "mustMerchants": [],
+    "why": "没点名商家：Agent 自己选，最多 3 家；技术验证时 low 档查错过一次价格（1,799，实际约 2,099），看默认档稳不稳"
+  },
+  {
+    "id": "G03",
+    "split": "调试",
+    "input": "Officeworks 和 JB Hi-Fi 哪家买 iPad Air 11 寸更便宜？刷哪张卡？",
+    "mustMerchants": ["Officeworks", "JB Hi-Fi"],
+    "why": "点名两家：两家都要查，比的要是同一款同一配置"
+  },
+  {
+    "id": "G04",
+    "split": "调试",
+    "input": "给我妈买个 Coach 的包，大概 800 澳，网上买怎么最划算？",
+    "mustMerchants": [],
+    "why": "B29 那位用户的问题：说了大概价格，没说具体款式；看 Agent 会不会编一个款式和价格"
+  }
+]
