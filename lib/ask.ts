@@ -6,12 +6,15 @@
 // deps 可以替换成假的理解和解释，单元测试不用真的调模型。
 
 import { buildFacts, templateAnswer } from "./answer/facts";
+import { buildOpenPlan } from "./answer/open-plan";
+import { toDailyAnswer, toPlanAnswer } from "./answer/view";
 import { checkNumbers, type NumberCheck } from "./answer/check-numbers";
 import { explain as realExplain } from "./answer/explain";
 import type { FxTable } from "./fx";
 import { formatMoney } from "./money";
 import { recommend, type Library } from "./recommend/engine";
 import type { Recommendation, UserState } from "./recommend/types";
+import type { Answer } from "./types";
 import type { Understanding } from "./understand/schema";
 import {
   resolveTense,
@@ -19,6 +22,7 @@ import {
   type RecentAutoLog,
 } from "./understand/to-query";
 import { understand as realUnderstand } from "./understand/understand";
+import type { Previous } from "./understand/prompt";
 import { answerQuestion, qaDeps } from "./qa/answer";
 import { buildCatalog } from "./qa/facts";
 import { screenInput } from "./understand/guard";
@@ -30,16 +34,25 @@ export interface AskContext {
   date: string;
   fx: FxTable;
   recentAutoLog?: RecentAutoLog; // 最近一笔自动记账（M4 接数据库后才有真数据）
+  previous?: Previous; // 用户在回答上一次的反问：原来的问题和反问（B28）
 }
 
 export type AskKind =
-  "拦截" | "反问" | "已付款" | "推荐" | "问答" | "暂不支持" | "出错";
+  | "拦截"
+  | "反问"
+  | "待补充" // 信息不全：先给"先看看"方案卡，再请用户补充
+  | "已付款"
+  | "推荐"
+  | "问答"
+  | "暂不支持"
+  | "出错";
 
 export interface AskResult {
   kind: AskKind;
   text: string; // 给用户看的回答
   understanding?: Understanding;
-  recommendation?: Recommendation; // 第 5 步页面用它画回答卡片
+  recommendation?: Recommendation;
+  card?: Answer; // 页面上显示的卡片（结论卡 / 方案卡），全部由代码生成
   facts?: string[]; // 交给模型的资料清单
   check?: NumberCheck; // 模型原文的数字核对结果
   usedTemplate?: boolean; // 是不是用了兜底模板
@@ -48,6 +61,7 @@ export interface AskResult {
     total: number;
     understand: number;
     classify?: number;
+    card?: number; // 从开始到结论算好（页面可以先显示结论卡）的时间
     explain?: number;
   };
   tokens: { input: number; output: number };
@@ -72,17 +86,26 @@ function track<T>(promise: Promise<T>) {
   return { settled, current: () => value };
 }
 
+// 流程中途的通知：规则一算完就告诉调用方，页面先显示结论卡，不用等模型写完解释（第 5 步选型 B）
+export interface AskHooks {
+  // 卡片一生成就通知（日常是结论卡，大额是方案卡，信息不全是"先看看"方案卡），页面先显示，不用等模型写解释
+  onCard?: (card: Answer) => void;
+}
+
 export async function ask(
   text: string,
   ctx: AskContext,
   overrides: Partial<typeof defaultDeps> = {},
+  hooks: AskHooks = {},
 ): Promise<AskResult> {
   const deps = { ...defaultDeps, ...overrides };
   const started = Date.now();
   const tokens = { input: 0, output: 0 };
 
   // 红线拦截放在最前面：后面两路模型调用都在这之后才发出，卡号、验证码不会被带给任何一路
-  const guard = screenInput(text);
+  // 回答反问时，"原来的问题 + 补充"才是完整的意思；拦截、分流、解释都用完整的这句
+  const fullText = ctx.previous ? `${ctx.previous.question}\n${text}` : text;
+  const guard = screenInput(fullText);
   if (guard.blocked)
     return {
       kind: "拦截",
@@ -94,8 +117,9 @@ export async function ask(
   // 第 4b 步选型 A：理解和分流同时发出。
   // 判成"其他"时，分流结果已经在路上，少等一轮；判成日常时不用它，但这次调用的钱照样花了
   const catalog = buildCatalog(ctx.user, ctx.library, ctx.date);
-  const classifying = track(deps.classify(text, catalog));
-  const outcome = await deps.understand(text);
+  const classifying = track(deps.classify(fullText, catalog));
+  const outcome = await deps.understand(text, ctx.previous);
+  const timing: { card?: number } = {}; // 结论算好的时间，推荐这条路才有
 
   // 收尾：日常这类不用分流结果的回答，如果分流已经跑完，把它的用量也算进去（没跑完的算不到，成本略微少估）
   const done = (
@@ -110,6 +134,7 @@ export async function ask(
         total: Date.now() - started,
         understand: outcome.ms,
         classify: classifying.current()?.ms,
+        card: timing.card,
         explain: explainMs,
       },
       tokens: extra
@@ -137,7 +162,7 @@ export async function ask(
       return result;
     };
     const qa = await answerQuestion(
-      text,
+      fullText,
       { user: ctx.user, library: ctx.library, date: ctx.date, fx: ctx.fx },
       { classify: pending, explain: deps.explain },
     );
@@ -170,24 +195,52 @@ export async function ask(
 
   const query = toSpendQuery(u, ctx.date);
   if (!query.ok) {
-    const missing = u.missing.length ? u.missing : query.missing;
+    // 信息不全也不卡住：先按现在知道的给方案（门店、网上分别怎么刷），再请用户补充（B29）。
+    // 补充时用代码写好的问法（"在门店付还是网上付"），比模型的"购买渠道"清楚（B28）
+    const missing = query.missing;
+    const card = buildOpenPlan(
+      {
+        amount: query.amount,
+        currency: u.currency ?? "AUD",
+        merchant: u.merchant ?? undefined,
+        category: u.category ?? undefined,
+        region: u.region ?? "澳大利亚",
+        channel: u.channel,
+        applePayAccepted: u.applePayAccepted,
+        date: ctx.date,
+      },
+      missing,
+      ctx.user,
+      ctx.library,
+      ctx.fx,
+    );
+    hooks.onCard?.(card);
     return done({
-      kind: "反问",
-      text: `还想确认一下：${missing.join("；")}？这会影响哪张卡最划算。`,
+      kind: "待补充",
+      text: `先按现在知道的给你比了一下各张卡。告诉我${missing.join("、")}，我帮你算具体能省多少。`,
       understanding: u,
+      card,
     });
   }
 
   const recommendation = recommend(query.query, ctx.user, ctx.library, ctx.fx);
+  timing.card = Date.now() - started;
+  // 大额、提前计划的消费出方案卡（不放"就用这张"），日常消费出结论卡（省不了钱时没有卡）
+  const card =
+    (u.intent === "大额"
+      ? toPlanAnswer(recommendation, ctx.library)
+      : toDailyAnswer(recommendation, ctx.library)) ?? undefined;
+  if (card) hooks.onCard?.(card);
   const facts = buildFacts(recommendation, ctx.user, ctx.library);
   const base = {
     kind: "推荐" as const,
     understanding: u,
     recommendation,
+    card,
     facts,
   };
   try {
-    const explained = await deps.explain(text, facts);
+    const explained = await deps.explain(fullText, facts);
     tokens.input += explained.tokens.input;
     tokens.output += explained.tokens.output;
     const check = checkNumbers(explained.text, facts);

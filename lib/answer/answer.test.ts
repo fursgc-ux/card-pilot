@@ -140,21 +140,77 @@ describe("问答流程", () => {
     assert.equal(result.usedTemplate, true);
   });
 
-  test("不知道在门店还是网上买：先反问，不推荐", async () => {
-    const result = await ask("想买显示器 600", ctx, {
-      ...offline,
-      understand: fakeUnderstand(
-        understanding({
-          intent: "大额",
-          amount: 600,
-          currency: "AUD",
-          missing: ["去门店买还是网上买"],
-        }),
-      ),
-      explain: fakeExplain("不该被调用"),
-    });
-    assert.equal(result.kind, "反问");
-    assert.match(result.text, /去门店买还是网上买/);
+  test("B29 不知道在门店还是网上买：不卡住，先给门店、网上两种付法的方案，再请补充", async () => {
+    let shown: unknown = null;
+    const result = await ask(
+      "想买显示器 600",
+      ctx,
+      {
+        ...offline,
+        understand: fakeUnderstand(
+          understanding({
+            intent: "大额",
+            amount: 600,
+            currency: "AUD",
+            missing: ["去门店买还是网上买"],
+          }),
+        ),
+        explain: fakeExplain("不该被调用"),
+      },
+      { onCard: (card) => void (shown = card) },
+    );
+    assert.equal(result.kind, "待补充");
+    // 补充时用代码写好的问法，不用模型的"购买渠道"这类含糊说法（B28）
+    assert.match(result.text, /在门店付还是网上付/);
+    assert.equal(result.card?.kind, "big_purchase");
+    assert.ok(shown); // 卡片先发给了页面
+    const titles =
+      result.card?.kind === "big_purchase"
+        ? result.card.cardBenefits.map((b) => b.title)
+        : [];
+    assert.ok(titles.some((t) => t.startsWith("门店付")));
+    assert.ok(titles.some((t) => t.startsWith("网上付")));
+  });
+
+  test("B28 回答反问：原来的问题一起交给理解，补充的话不再被当成新问题", async () => {
+    let received: unknown;
+    const previous = {
+      question: "想买 iPhone 17 Pro，大概 1999 澳",
+      askBack: "还想确认一下：在门店付还是网上付？",
+    };
+    await ask(
+      "去 Officeworks 店里买",
+      { ...ctx, previous },
+      {
+        ...offline,
+        understand: async (_text: string, prev?: unknown) => {
+          received = prev;
+          return { kind: "失败", error: "测试", ms: 1 };
+        },
+        explain: fakeExplain("不该被调用"),
+      },
+    );
+    assert.deepEqual(received, previous);
+  });
+
+  test("B28 原来的问题里有卡号，补充时也照样拦下", async () => {
+    const result = await ask(
+      "去店里",
+      {
+        ...ctx,
+        previous: {
+          question: "卡号 4123 4567 8901 2345 能用吗",
+          askBack: "在门店付还是网上付？",
+        },
+      },
+      {
+        ...offline,
+        understand: async () => {
+          throw new Error("不该调到理解");
+        },
+      },
+    );
+    assert.equal(result.kind, "拦截");
   });
 
   test("说刚刚刷了，且 10 分钟内有同额自动记账：告诉用户已记上，不推荐", async () => {
@@ -198,6 +254,31 @@ describe("问答流程", () => {
     assert.equal(result.kind, "问答");
     assert.equal(result.usedTemplate, false);
     assert.equal(result.tokens.input, 100 + 300 + 200); // 理解 + 分流 + 解释
+  });
+
+  test("第 5 步：规则一算完就先通知（页面先出结论卡），之后才调模型写解释", async () => {
+    const order: string[] = [];
+    const result = await ask(
+      "Coles 58 刀刷哪张",
+      ctx,
+      {
+        ...offline,
+        understand: fakeUnderstand(coles),
+        explain: async () => {
+          order.push("解释");
+          return {
+            text: "推荐用建行，这笔 A$58.00 在 Coles。",
+            tokens: { input: 200, output: 40 },
+            ms: 5,
+          };
+        },
+      },
+      { onCard: () => void order.push("结论") },
+    );
+    assert.deepEqual(order, ["结论", "解释"]);
+    assert.ok(
+      result.ms.card !== undefined && result.ms.card <= result.ms.total,
+    );
   });
 
   test("并行：日常问答也发出了分流，它的用量算进总数（理解 100 + 解释 200 + 分流 300）", async () => {

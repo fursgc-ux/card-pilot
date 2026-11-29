@@ -11,6 +11,7 @@ export interface RewardCalc {
   amount: Money;
   reasons: string[];
   capRemaining?: Money;
+  uncapped?: Money; // 被每周、每月这类额度截住时，额度没用掉的话本来能返多少
 }
 
 const PER_LABEL: Record<CapPer, string> = {
@@ -115,6 +116,11 @@ export function computeReward(
   }
 
   // 3. 上限：几条同时生效，取最紧的那条
+  // 先记下"只按每笔上限算"能返多少：如果最后被每周、每月这类额度截住，这就是"额度没用掉的话本来能返的"
+  const perTxnCaps = campaign.caps
+    .filter((cap) => cap.per === "笔")
+    .map((cap) => convert(cap.amount, currency, fx).amount);
+  const fresh = Math.min(amount, ...perTxnCaps);
   let capRemaining: Money | undefined;
   for (const cap of campaign.caps) {
     const capAmount = convert(cap.amount, currency, fx).amount;
@@ -136,13 +142,21 @@ export function computeReward(
     }
   }
 
+  const uncapped = amount < fresh ? { amount: fresh, currency } : undefined;
   if (amount === 0) {
     return {
       status: "已封顶",
       amount: zero(currency),
       reasons: [...reasons, "额度已用完"],
       capRemaining,
+      uncapped,
     };
   }
-  return { status: "ok", amount: { amount, currency }, reasons, capRemaining };
+  return {
+    status: "ok",
+    amount: { amount, currency },
+    reasons,
+    capRemaining,
+    uncapped,
+  };
 }

@@ -1,8 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { mockReply } from "@/lib/mock-assistant";
-import type { ChatMessage, Intent } from "@/lib/types";
+import type { Answer, ChatMessage, Intent } from "@/lib/types";
 import BigPurchaseAnswerCard from "./BigPurchaseAnswerCard";
 import Composer from "./Composer";
 import DailyAnswerCard from "./DailyAnswerCard";
@@ -11,8 +10,10 @@ interface Props {
   examplePrompts: { text: string; intent: Intent }[];
 }
 
-// Mock 阶段模拟的思考时间，接入真实模型后去掉
-const MOCK_DELAY_MS = 600;
+// 问答接口发来的两种消息
+type AskEvent =
+  | { type: "card"; card: Answer }
+  | { type: "final"; kind: string; text: string; usedTemplate: boolean };
 
 // 示例问题前的小图标：日常消费用购物车，大额购物用星星
 function PromptIcon({ intent }: { intent: Intent }) {
@@ -45,29 +46,94 @@ export default function Assistant({ examplePrompts }: Props) {
   const [thinking, setThinking] = useState(false);
   const [listening, setListening] = useState(false);
   const bottomRef = useRef<HTMLDivElement>(null);
+  // 上一次系统反问了什么：用户下一句多半是在回答它，要和原来的问题一起发（B28）
+  const pendingAsk = useRef<{ question: string; askBack: string } | null>(null);
 
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: "smooth" });
   }, [messages, thinking]);
 
-  function send(text: string) {
+  // 把一条助手消息更新成新内容；还没有这条就加上
+  function upsert(id: string, patch: Partial<ChatMessage>) {
+    setMessages((prev) =>
+      prev.some((m) => m.id === id)
+        ? prev.map((m) => (m.id === id ? { ...m, ...patch } : m))
+        : [...prev, { id, role: "assistant", ...patch }],
+    );
+  }
+
+  // 问答接口一行一个 JSON：先来结论卡（card），再来核对过的解释（final），见 app/api/ask/route.ts
+  function handle(id: string, event: AskEvent, question: string) {
+    if (event.type === "card") {
+      upsert(id, { answer: event.card, pending: true });
+      setThinking(false);
+    } else {
+      upsert(id, { text: event.text, pending: false });
+      // 这次是反问：记下来，用户下一句和原来的问题一起理解
+      // 反问、或者"先看看"之后请用户补充：用户下一句多半是在补充，要和原来的问题一起理解
+      pendingAsk.current =
+        event.kind === "反问" || event.kind === "待补充"
+          ? { question, askBack: event.text }
+          : null;
+    }
+  }
+
+  async function send(text: string) {
     const question = text.trim();
     if (!question || thinking) return;
 
-    const userMessage: ChatMessage = { id: crypto.randomUUID(), role: "user", text: question };
+    const userMessage: ChatMessage = {
+      id: crypto.randomUUID(),
+      role: "user",
+      text: question,
+    };
     setMessages((prev) => [...prev, userMessage]);
     setInput("");
     setThinking(true);
 
-    setTimeout(() => {
-      const reply: ChatMessage = {
-        id: crypto.randomUUID(),
-        role: "assistant",
-        answer: mockReply(question),
-      };
-      setMessages((prev) => [...prev, reply]);
+    const id = crypto.randomUUID();
+    // 上一次是反问的话，这句是在回答它：带上原来的问题；反问只管下一句，用过就清掉
+    const previous = pendingAsk.current;
+    pendingAsk.current = null;
+    // 如果这次又被反问，"原来的问题"要把这句补充也带上
+    const fullQuestion = previous
+      ? `${previous.question}；${question}`
+      : question;
+    try {
+      const response = await fetch("/api/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(
+          previous ? { text: question, previous } : { text: question },
+        ),
+      });
+      if (!response.ok || !response.body) {
+        const error = (await response.json().catch(() => null)) as {
+          error?: string;
+        } | null;
+        upsert(id, { text: error?.error ?? "暂时连不上，稍后再试一次。" });
+        return;
+      }
+      const reader = response.body
+        .pipeThrough(new TextDecoderStream())
+        .getReader();
+      let buffer = "";
+      for (;;) {
+        const { value, done } = await reader.read();
+        if (done) break;
+        buffer += value;
+        let newline;
+        while ((newline = buffer.indexOf("\n")) >= 0) {
+          const line = buffer.slice(0, newline).trim();
+          buffer = buffer.slice(newline + 1);
+          if (line) handle(id, JSON.parse(line) as AskEvent, fullQuestion);
+        }
+      }
+    } catch {
+      upsert(id, { text: "暂时连不上，稍后再试一次。", pending: false });
+    } finally {
       setThinking(false);
-    }, MOCK_DELAY_MS);
+    }
   }
 
   const composer = (
@@ -85,7 +151,9 @@ export default function Assistant({ examplePrompts }: Props) {
   if (messages.length === 0) {
     return (
       <section className="flex flex-1 flex-col justify-end pt-4">
-        <h2 className="text-center text-[22px] font-semibold tracking-tight">这笔怎么付最划算？</h2>
+        <h2 className="text-center text-[22px] font-semibold tracking-tight">
+          这笔怎么付最划算？
+        </h2>
         <div className="mt-4">{composer}</div>
         <ul className="mt-3">
           {examplePrompts.map((prompt) => (
@@ -115,17 +183,34 @@ export default function Assistant({ examplePrompts }: Props) {
               {message.text}
             </p>
           </div>
-        ) : message.answer?.kind === "big_purchase" ? (
-          <BigPurchaseAnswerCard key={message.id} answer={message.answer} />
-        ) : message.answer ? (
-          <DailyAnswerCard key={message.id} answer={message.answer} />
-        ) : null,
+        ) : (
+          <div key={message.id} className="flex flex-col gap-3">
+            {message.answer?.kind === "big_purchase" && (
+              <BigPurchaseAnswerCard answer={message.answer} />
+            )}
+            {message.answer?.kind === "daily" && (
+              <DailyAnswerCard answer={message.answer} />
+            )}
+            {message.pending && (
+              <p className="text-sm text-slate-500">正在写推荐理由…</p>
+            )}
+            {message.text && (
+              <p className="surface max-w-[92%] whitespace-pre-wrap px-4 py-3 text-sm leading-relaxed text-slate-700">
+                {message.text}
+              </p>
+            )}
+          </div>
+        ),
       )}
 
-      {thinking && <p className="text-sm text-slate-500">正在计算最省钱的刷法…</p>}
+      {thinking && (
+        <p className="text-sm text-slate-500">正在计算最省钱的刷法…</p>
+      )}
       <div ref={bottomRef} />
 
-      <div className="sticky bottom-[var(--nav-space)] mt-auto bg-canvas pt-2">{composer}</div>
+      <div className="sticky bottom-[var(--nav-space)] mt-auto bg-canvas pt-2">
+        {composer}
+      </div>
     </section>
   );
 }

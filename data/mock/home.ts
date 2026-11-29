@@ -26,12 +26,13 @@ export const mockDailyAnswer: DailyAnswer = {
   paymentMethod: "Apple Pay",
   expectedSaving: { amount: 1363, currency: "CNY" },
   savingNote: "餐饮商超 5% 返现",
-  remainingQuota: { amount: 7274, currency: "CNY" },
-  quotaCap: { amount: 10000, currency: "CNY" },
+  quotaLines: ["餐饮商超 5%：这笔之后本期还剩 ¥72.74"],
   notes: ["Coles 属于超市类商户，在活动范围内", "本卡境外消费免货币转换费"],
+  fxNote: "按备用汇率估算",
   alternative: {
     cardId: "icbc-travel-visa-gold",
     card: "工行环球旅行 Plus 金卡",
+    network: "Visa",
     paymentMethod: "Apple Pay",
     expectedSaving: { amount: 545, currency: "CNY" },
     reason: "境外通用 2% 返现，但本月活动尚未报名",
@@ -40,7 +41,7 @@ export const mockDailyAnswer: DailyAnswer = {
 
 export const mockBigPurchaseAnswer: BigPurchaseAnswer = {
   kind: "big_purchase",
-  item: "iPhone 17",
+  title: "买 iPhone 17 的省钱方案",
   cardBenefits: [
     {
       title: "工行环球旅行 Plus 金卡 · 境外 2% 返现",

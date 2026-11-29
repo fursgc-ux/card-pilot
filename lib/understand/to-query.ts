@@ -33,14 +33,16 @@ export function toMoney(u: Understanding): Money | null {
 }
 
 export type QueryResult =
-  { ok: true; query: SpendQuery } | { ok: false; missing: string[] }; // 缺什么就反问什么
+  | { ok: true; query: SpendQuery }
+  // 缺什么就请用户补充；金额知道的话一起带出去（方案卡可以按实际金额算）
+  | { ok: false; missing: string[]; amount: Money | null };
 
 export function toSpendQuery(u: Understanding, date: string): QueryResult {
   const missing: string[] = [];
   const amount = toMoney(u);
-  if (!amount) missing.push("金额");
+  if (!amount) missing.push("这笔大概多少钱");
   if (!u.channel) missing.push("在门店付还是网上付");
-  if (!amount || !u.channel) return { ok: false, missing };
+  if (!amount || !u.channel) return { ok: false, missing, amount };
 
   return {
     ok: true,

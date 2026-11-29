@@ -21,6 +21,9 @@ export function checkNumbers(answer: string, sources: string[]): NumberCheck {
   const allowed = new Set(
     sources.flatMap((source) => numbersIn(source).map(valueOf)),
   );
-  const unknown = numbersIn(answer).filter((raw) => !allowed.has(valueOf(raw)));
+  // 0 不算编造：模型说"省 ¥0.00"和资料里的"刷哪张都没有返现"是同一件事（B24）
+  const unknown = numbersIn(answer).filter(
+    (raw) => valueOf(raw) !== 0 && !allowed.has(valueOf(raw)),
+  );
   return { ok: unknown.length === 0, unknown };
 }

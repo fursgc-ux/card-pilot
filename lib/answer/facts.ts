@@ -4,6 +4,7 @@
 
 import { campaignsForCard } from "../card-library";
 import { formatMoney } from "../money";
+import { whySecond } from "./view";
 import type { Library } from "../recommend/engine";
 import type {
   CardOption,
@@ -107,6 +108,9 @@ export function buildFacts(
   facts.push(...describeOption("推荐", rec.best, library));
   if (rec.alternative)
     facts.push(...describeOption("第二选择", rec.alternative, library));
+  // 第二名本来更划算、只是额度快用完：代码判断好原因，模型照着说（B26）
+  const why = whySecond(rec, library);
+  if (why) facts.push(`为什么不是第二选择：${why}`);
   // 第三张及以后的卡只说一句，再加上"额度已用完"这类原因：用户常会问"为什么不是我常用的那张"（D06）
   for (const option of rec.options.slice(2)) {
     facts.push(
@@ -125,8 +129,21 @@ export function buildFacts(
 // 兜底回答：模型出错或数字核对不过时用。只拼清单里已有的内容，不新增任何数字
 export function templateAnswer(rec: Recommendation, library: Library): string {
   const best = rec.best;
-  if (!best || best.saving.amount <= 0)
-    return "这笔没有能拿的返现活动，刷哪张卡都省不了钱，选不收货币转换费的卡就行。";
+  if (!best || best.saving.amount <= 0) {
+    // 和资料清单说法一致：活动都过期了要说清楚（B24）；有没报名的活动能拿，照样给报名提示
+    const user = {
+      cardIds: rec.options.map((o) => o.cardId),
+      enrolledCampaignIds: [],
+      usage: {},
+    };
+    const sentences = [
+      hasActiveCampaigns(user, library, rec.query.date)
+        ? "这笔没有能拿的返现活动，刷哪张卡都省不了钱。"
+        : `你的几张卡在 ${rec.query.date} 都没有进行中的活动（卡库里的活动都已结束），这笔刷哪张都没有返现。`,
+    ];
+    if (rec.enrollTip) sentences.push(`${enrollTipFact(rec, library)}。`);
+    return sentences.join("");
+  }
 
   const sentences = [
     `推荐用${cardName(library, best.cardId)}，${best.method}付，这笔预计省 ${formatMoney(best.saving)}（估算）。`,

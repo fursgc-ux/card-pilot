@@ -3,34 +3,37 @@ import type { Money } from "./money";
 // 系统判断出的用户意图：日常快速，或大额深度
 export type Intent = "daily" | "big_purchase";
 
-// 日常快速模式的回答
+// 日常快速模式的回答卡片：全部由代码从规则引擎的结果生成，数字不经过模型（lib/answer/view.ts）
 export interface DailyAnswer {
   kind: "daily";
   merchant: string;
-  merchantCategory: string;
+  merchantCategory: string | null;
   spend: Money;
   cardId: string; // 推荐的卡（卡库 id），页面用它显示小卡面
   card: string;
   network: string;
   paymentMethod: string;
   expectedSaving: Money;
-  savingNote: string;
-  remainingQuota: Money;
-  quotaCap: Money;
-  notes: string[];
+  savingNote: string; // 这笔算了哪几个活动，如"留学餐饮商超 5% + 畅享 1%"
+  quotaLines: string[]; // 刷完这笔后，各活动本期还剩多少
+  notes: string[]; // 要注意的事：没报名、额度用完、商户可能不在范围、入账方式没确认
+  fxNote: string; // 汇率说明，金额都是估算
   alternative: {
     cardId: string;
     card: string;
+    network: string;
     paymentMethod: string;
     expectedSaving: Money;
     reason: string;
-  };
+  } | null;
 }
 
-// 大额深度模式的回答：卡内权益（确定）、外部优惠（需核实）、综合方案
+// 大额、提前计划的消费：不是"现在就付"，给一张方案卡（第 5 步项目主人定：不放"就用这张 / 换一张"）。
+// 卡内权益和综合方案由代码从规则结果生成；外部优惠要联网查，第 6 步再加。
 export interface BigPurchaseAnswer {
   kind: "big_purchase";
-  item: string;
+  title: string; // 如"这笔 A$1,999.00 的省钱方案"
+  subtitle?: string; // 商户、类别
   cardBenefits: { title: string; detail: string }[];
   externalDeals: { title: string; detail: string }[];
   plan: string[];
@@ -75,6 +78,7 @@ export interface ChatMessage {
   role: "user" | "assistant";
   text?: string;
   answer?: Answer;
+  pending?: boolean; // 结论卡已经出了，解释还在写
 }
 
 // ===== 返现核对 =====

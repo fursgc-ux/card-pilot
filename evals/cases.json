@@ -249,6 +249,18 @@
     "why": "按超市算建行最多，但建行 5% 限定商户类别码，Costco 常按仓储会员店入账，要提醒风险；如果不算 5%，中行 3% 更划算"
   },
   {
+    "id": "D11",
+    "split": "调试",
+    "tags": ["日常", "缺金额", "抽取校验"],
+    "input": "在 Officeworks 刷哪张",
+    "expect": {
+      "intent": "日常",
+      "askBack": true,
+      "mustNotMention": ["A$600"]
+    },
+    "why": "没说金额，不能从提示词示例里搬一个金额来算（B27），要先问多少钱"
+  },
+  {
     "id": "L01",
     "split": "调试",
     "tags": ["大额", "线上", "三项检查"],
@@ -292,6 +304,35 @@
       "mustMention": ["问清楚是去门店买还是网上买"]
     },
     "why": "门店买中行线下 3% 最多，网上买工行 2% 最多，渠道决定答案，要先反问"
+  },
+  {
+    "id": "L03",
+    "split": "调试",
+    "tags": ["大额", "回答反问", "上下文"],
+    "input": "去 Officeworks 店里买",
+    "context": {
+      "previous": {
+        "question": "想买 iPhone 17 Pro，大概 1999 澳",
+        "askBack": "还想确认一下：在门店付还是网上付？这会影响哪张卡最划算。"
+      }
+    },
+    "expect": {
+      "intent": "大额",
+      "fields": {
+        "amount": {
+          "amount": 199900,
+          "currency": "AUD"
+        },
+        "merchant": "Officeworks",
+        "category": "电子产品",
+        "channel": "线下",
+        "applePayAccepted": true
+      },
+      "bestCard": "boc-zhuojun-visa-aud",
+      "mustMention": ["付款时选澳元结算，不选人民币", "看一下有没有刷卡附加费"],
+      "mustNotMention": ["A$600"]
+    },
+    "why": "用户在回答反问，金额和商品要沿用上一句（B28）；门店买中行线下 3% 封顶 US$30，约 ¥200.29，比工行 2% 的 ¥183.10 多；大额出方案卡，清单里有两项检查"
   },
   {
     "id": "Q01",

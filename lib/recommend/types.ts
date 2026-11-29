@@ -71,6 +71,7 @@ export interface RewardLine {
   amountCny: Money; // 换成人民币，用来跨卡比较
   reasons: string[]; // 说明，如"每笔最多返 ¥50，这笔被截到 ¥50"
   capRemaining?: Money; // 算完这笔后，最紧的那条上限还剩多少
+  uncappedCny?: Money; // 被每周、每月这类额度截住时，额度没用掉的话本来能返多少（人民币）
   needEnroll: CampaignRecord["needEnroll"];
   sourceType: CampaignRecord["source"]["type"];
 }

@@ -170,6 +170,7 @@ export function evaluateCard(
       amountCny: convert(calc.amount, "CNY", fx),
       reasons: calc.reasons,
       capRemaining: calc.capRemaining,
+      uncappedCny: calc.uncapped && convert(calc.uncapped, "CNY", fx),
     };
     if (calc.status !== "ok") {
       others.push({ ...line, status: calc.status });

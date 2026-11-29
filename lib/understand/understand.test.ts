@@ -2,6 +2,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
+import { amountsSaid, groundAmount } from "./ground";
 import { screenInput } from "./guard";
 import type { Understanding } from "./schema";
 import { resolveTense, toSpendQuery } from "./to-query";
@@ -81,12 +82,16 @@ describe("换成规则引擎的输入", () => {
     assert.equal(online.query.applePayAccepted, false);
   });
 
-  test("缺金额或说不清线上线下，就列出来反问", () => {
+  test("缺金额或说不清线上线下，就列出来请用户补充；知道的金额一起带出去", () => {
     const result = toSpendQuery(
       { ...base, intent: "大额", amount: 1999, currency: "AUD" },
       "2026-12-05",
     );
-    assert.deepEqual(result, { ok: false, missing: ["在门店付还是网上付"] });
+    assert.deepEqual(result, {
+      ok: false,
+      missing: ["在门店付还是网上付"],
+      amount: { amount: 199900, currency: "AUD" },
+    });
   });
 });
 
@@ -113,5 +118,44 @@ describe("时态歧义", () => {
     assert.equal(resolveTense({ ...said, amount: 60 }, log), "付款前");
     assert.equal(resolveTense(said, { ...log, minutesAgo: 25 }), "付款前");
     assert.equal(resolveTense({ ...said, pastTense: false }, log), "付款前");
+  });
+});
+
+describe("B27 金额必须在原话里出现过", () => {
+  test("认得出各种说法：58、12.5、6 万、1.2k、1,999", () => {
+    assert.deepEqual(amountsSaid("Coles 58 刀"), [58]);
+    assert.deepEqual(amountsSaid("可颂 12.5"), [12.5]);
+    assert.deepEqual(amountsSaid("酒店大概 6 万日元"), [60000]);
+    assert.deepEqual(amountsSaid("预算 1.2k"), [1200]);
+    assert.deepEqual(amountsSaid("学费 1,999"), [1999]);
+  });
+
+  test('只说了"officeworks 吧"，模型却抽出 600：清空金额，交给反问', () => {
+    const fake = {
+      ...base,
+      intent: "大额" as const,
+      amount: 600,
+      currency: "AUD" as const,
+      merchant: "Officeworks",
+    };
+    const grounded = groundAmount(fake, "officeworks 吧");
+    assert.equal(grounded.amount, null);
+    assert.equal(grounded.merchant, "Officeworks"); // 别的字段不动
+  });
+
+  test("金额在原话里（包括之前的问题）：保留", () => {
+    const fake = {
+      ...base,
+      intent: "大额" as const,
+      amount: 1999,
+      currency: "AUD" as const,
+    };
+    assert.equal(
+      groundAmount(
+        fake,
+        "想买 iPhone 17 Pro，大概 1999 澳\n去 Officeworks 店里买",
+      ).amount,
+      1999,
+    );
   });
 });

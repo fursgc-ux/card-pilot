@@ -25,6 +25,10 @@ const contextSchema = z.object({
   date: z.iso.date().optional(), // 不写就用演示日期 2026-12-05
   enrolledCampaignIds: z.array(z.string()).optional(), // 不写就用 data/mock/cards.ts 的报名情况
   usage: z.record(z.string(), usageSchema).optional(),
+  // 这句是在回答上一次的反问：原来的问题和反问（B28）
+  previous: z
+    .object({ question: z.string().min(1), askBack: z.string().min(1) })
+    .optional(),
   recentAutoLog: z
     .object({
       cardId: z.string(),

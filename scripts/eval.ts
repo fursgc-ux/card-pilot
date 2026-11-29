@@ -13,6 +13,7 @@
 import { readFileSync } from "node:fs";
 import { campaigns, cards } from "../lib/cards";
 import { merchantNotes } from "../lib/merchants";
+
 import { fallbackFx } from "../lib/fx";
 import { estimateCostUsd, MODEL_ID } from "../lib/llm";
 import { CURRENCIES, formatMoney, type Currency } from "../lib/money";
@@ -24,6 +25,7 @@ import type {
 } from "../lib/recommend/types";
 import { ask, type AskResult } from "../lib/ask";
 import { checkNumbers } from "../lib/answer/check-numbers";
+import { answerText } from "../lib/answer/view";
 import { judge } from "../evals/judge";
 import {
   resolveTense,
@@ -225,7 +227,7 @@ interface ModelLine {
 }
 
 async function layerTwo(c: EvalCase): Promise<ModelLine> {
-  const outcome = await understand(c.input);
+  const outcome = await understand(c.input, c.context.previous);
   const line: ModelLine = {
     id: c.id,
     problems: [],
@@ -332,6 +334,7 @@ async function layerThree(c: EvalCase): Promise<AnswerLine> {
     date: c.context.date ?? DEMO_DATE,
     fx: fallbackFx,
     recentAutoLog: c.context.recentAutoLog as RecentAutoLog | undefined,
+    previous: c.context.previous,
   });
   const line: AnswerLine = { id: c.id, result, problems: [] };
 
@@ -357,19 +360,21 @@ async function layerThree(c: EvalCase): Promise<AnswerLine> {
     }
   }
   if (c.expect.askBack) {
-    line.askBackOk = result.kind === "反问";
+    // 第 5 步起信息不全时先给方案再请补充（待补充），也算问到了
+    line.askBackOk = result.kind === "反问" || result.kind === "待补充";
     if (!line.askBackOk) line.problems.push("应该先反问");
   }
 
   const { mustMention, mustNotMention } = c.expect;
   if (mustMention.length || mustNotMention.length) {
     try {
-      const verdict = await judge(
-        c.input,
-        result.text,
-        mustMention,
-        mustNotMention,
-      );
+      // 用户实际看到的是"结论卡 + 解释"，裁判也要看这两样（第 5 步起解释不重复卡片）
+      // 和网页上一致：结论卡、方案卡都由 ask() 生成
+      const card = result.card ?? null;
+      const shown = card
+        ? `【${card.kind === "daily" ? "结论卡" : "方案卡"}】\n${answerText(card)}\n\n【解释】\n${result.text}`
+        : result.text;
+      const verdict = await judge(c.input, shown, mustMention, mustNotMention);
       const missed = mustMention.filter((_, i) => !verdict.mustMention[i]?.ok);
       const hit = mustNotMention.filter(
         (_, i) => verdict.mustNotMention[i]?.violated,
@@ -557,8 +562,16 @@ async function main() {
         `出推荐的题 P90 ${percentile(
           recommended.map((l) => l.result.ms.total),
           90,
-        )}ms（PRD 要求日常 P90 ≤ 3 秒）`,
+        )}ms（PRD：整段说完 P90 ≤ 3 秒）`,
     );
+    // 第 5 步：页面先显示结论卡，用户最先看到的是这个时间
+    const cardTimes = recommended
+      .map((l) => l.result.ms.card)
+      .filter((ms): ms is number => ms !== undefined);
+    if (cardTimes.length)
+      console.log(
+        `  结论卡出现：P50 ${percentile(cardTimes, 50)}ms，P90 ${percentile(cardTimes, 90)}ms（PRD：P90 ≤ 1.5 秒）`,
+      );
     const answered = three.filter((l) => l.result.kind === "问答");
     if (answered.length)
       console.log(
