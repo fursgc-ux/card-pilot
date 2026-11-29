@@ -68,7 +68,7 @@ function methodsFor(card: CardRecord, query: SpendQuery): PaymentMethod[] {
 }
 
 // 默认都能叠加；任意一方写了"全部"（不和任何活动叠加），或写了"不和对方同享"，就不能一起拿
-function canStack(a: CampaignRecord, b: CampaignRecord): boolean {
+export function canStack(a: CampaignRecord, b: CampaignRecord): boolean {
   const blocks = (x: CampaignRecord, y: CampaignRecord) =>
     x.exclusiveWith === "全部" || x.exclusiveWith.includes(y.id);
   return !blocks(a, b) && !blocks(b, a);

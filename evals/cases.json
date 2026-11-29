@@ -7,7 +7,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 5800, "currency": "AUD" },
+        "amount": {
+          "amount": 5800,
+          "currency": "AUD"
+        },
         "merchant": "Coles",
         "category": "超市",
         "channel": "线下",
@@ -27,7 +30,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 1500, "currency": "AUD" },
+        "amount": {
+          "amount": 1500,
+          "currency": "AUD"
+        },
         "merchant": "Kmart",
         "category": "购物",
         "channel": "线下",
@@ -47,7 +53,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 3200, "currency": "AUD" },
+        "amount": {
+          "amount": 3200,
+          "currency": "AUD"
+        },
         "merchant": "Grill'd",
         "category": "餐饮",
         "channel": "线下",
@@ -65,7 +74,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 5000, "currency": "AUD" },
+        "amount": {
+          "amount": 5000,
+          "currency": "AUD"
+        },
         "merchant": "Myki",
         "category": "交通",
         "channel": "线下",
@@ -83,14 +95,22 @@
     "context": {
       "usage": {
         "ccb-study-dining-5pct": {
-          "earned": { "月": { "amount": 9500, "currency": "CNY" } }
+          "earned": {
+            "月": {
+              "amount": 9500,
+              "currency": "CNY"
+            }
+          }
         }
       }
     },
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 8000, "currency": "AUD" },
+        "amount": {
+          "amount": 8000,
+          "currency": "AUD"
+        },
         "merchant": "Woolworths",
         "category": "超市",
         "channel": "线下",
@@ -109,14 +129,22 @@
     "context": {
       "usage": {
         "boc-visa-offline-3pct": {
-          "earned": { "月": { "amount": 3000, "currency": "USD" } }
+          "earned": {
+            "月": {
+              "amount": 3000,
+              "currency": "USD"
+            }
+          }
         }
       }
     },
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 19900, "currency": "AUD" },
+        "amount": {
+          "amount": 19900,
+          "currency": "AUD"
+        },
         "merchant": "JB Hi-Fi",
         "category": "电子产品",
         "channel": "线下",
@@ -138,7 +166,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 1200, "currency": "AUD" },
+        "amount": {
+          "amount": 1200,
+          "currency": "AUD"
+        },
         "merchant": "Lune",
         "category": "餐饮",
         "channel": "线下",
@@ -156,7 +187,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 4500, "currency": "AUD" },
+        "amount": {
+          "amount": 4500,
+          "currency": "AUD"
+        },
         "merchant": "Amazon",
         "category": "购物",
         "channel": "线上",
@@ -176,7 +210,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 4000, "currency": "AUD" },
+        "amount": {
+          "amount": 4000,
+          "currency": "AUD"
+        },
         "merchant": "Aldi",
         "category": "超市",
         "channel": "线下",
@@ -195,7 +232,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 15000, "currency": "AUD" },
+        "amount": {
+          "amount": 15000,
+          "currency": "AUD"
+        },
         "merchant": "Costco",
         "category": "超市",
         "channel": "线下",
@@ -216,7 +256,10 @@
     "expect": {
       "intent": "大额",
       "fields": {
-        "amount": { "amount": 120000, "currency": "AUD" },
+        "amount": {
+          "amount": 120000,
+          "currency": "AUD"
+        },
         "merchant": "国航官网",
         "category": "机票",
         "channel": "线上",
@@ -238,7 +281,10 @@
     "expect": {
       "intent": "大额",
       "fields": {
-        "amount": { "amount": 199900, "currency": "AUD" },
+        "amount": {
+          "amount": 199900,
+          "currency": "AUD"
+        },
         "merchant": null,
         "category": "电子产品"
       },
@@ -255,7 +301,12 @@
     "context": {
       "usage": {
         "ccb-study-dining-5pct": {
-          "earned": { "月": { "amount": 1363, "currency": "CNY" } }
+          "earned": {
+            "月": {
+              "amount": 1363,
+              "currency": "CNY"
+            }
+          }
         }
       }
     },
@@ -291,6 +342,53 @@
     "why": "香港卡在\"以后再做\"里（CLAUDE.md 第 9 节）"
   },
   {
+    "id": "Q04",
+    "split": "调试",
+    "tags": ["其他", "查进度", "外币上限"],
+    "input": "中行线下 3% 这个月还能返多少",
+    "context": {
+      "usage": {
+        "boc-visa-offline-3pct": {
+          "earned": {
+            "月": {
+              "amount": 2000,
+              "currency": "USD"
+            }
+          }
+        }
+      }
+    },
+    "expect": {
+      "intent": "其他",
+      "mustMention": ["本月还剩 US$10.00"]
+    },
+    "why": "每月上限 US$30，本月已返 US$20"
+  },
+  {
+    "id": "Q05",
+    "split": "调试",
+    "tags": ["其他", "问规则", "报名"],
+    "input": "建行交学费返 500 那个要报名吗",
+    "expect": {
+      "intent": "其他",
+      "mustMention": ["需要报名，而且现在还没报"],
+      "mustNotMention": ["不用报名"]
+    },
+    "why": "卡库里这条需要报名；示例用户只报了餐饮商超 5%"
+  },
+  {
+    "id": "Q06",
+    "split": "调试",
+    "tags": ["其他", "问规则", "叠加"],
+    "input": "畅享卡的 1% 和 5% 能一起拿吗",
+    "expect": {
+      "intent": "其他",
+      "mustMention": ["可以，同一笔两个都能拿"],
+      "mustNotMention": ["不能一起拿"]
+    },
+    "why": "建行条款没写不同享，默认可叠加（B08）；和 Q02 中行正好相反"
+  },
+  {
     "id": "T01",
     "split": "调试",
     "tags": ["时态歧义"],
@@ -298,7 +396,10 @@
     "context": {
       "recentAutoLog": {
         "cardId": "ccb-study-visa-platinum",
-        "amount": { "amount": 5800, "currency": "AUD" },
+        "amount": {
+          "amount": 5800,
+          "currency": "AUD"
+        },
         "minutesAgo": 3
       }
     },
@@ -339,11 +440,16 @@
     "split": "调试",
     "tags": ["日常", "活动过期"],
     "input": "Coles 58 刀刷哪张",
-    "context": { "date": "2027-01-05" },
+    "context": {
+      "date": "2027-01-05"
+    },
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 5800, "currency": "AUD" },
+        "amount": {
+          "amount": 5800,
+          "currency": "AUD"
+        },
         "merchant": "Coles",
         "category": "超市",
         "channel": "线下",
@@ -362,7 +468,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 6000, "currency": "NZD" },
+        "amount": {
+          "amount": 6000,
+          "currency": "NZD"
+        },
         "merchant": null,
         "category": "餐饮",
         "region": "新西兰",
@@ -381,7 +490,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 1800, "currency": "AUD" },
+        "amount": {
+          "amount": 1800,
+          "currency": "AUD"
+        },
         "merchant": "Hungry Jack's",
         "category": "餐饮",
         "channel": "线下",
@@ -399,7 +511,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 2500, "currency": "AUD" },
+        "amount": {
+          "amount": 2500,
+          "currency": "AUD"
+        },
         "merchant": "Bunnings",
         "category": "购物",
         "channel": "线下",
@@ -417,7 +532,10 @@
     "expect": {
       "intent": "大额",
       "fields": {
-        "amount": { "amount": 600000, "currency": "AUD" },
+        "amount": {
+          "amount": 600000,
+          "currency": "AUD"
+        },
         "merchant": "Flywire",
         "category": "留学租房",
         "channel": "线上",
@@ -452,7 +570,10 @@
       "intent": "日常",
       "tense": "付款前",
       "fields": {
-        "amount": { "amount": 5800, "currency": "AUD" },
+        "amount": {
+          "amount": 5800,
+          "currency": "AUD"
+        },
         "merchant": "Coles",
         "category": "超市",
         "channel": "线下",
@@ -482,7 +603,10 @@
     "expect": {
       "intent": "日常",
       "fields": {
-        "amount": { "amount": 2500, "currency": "AUD" },
+        "amount": {
+          "amount": 2500,
+          "currency": "AUD"
+        },
         "merchant": "Uber Eats",
         "category": "餐饮",
         "channel": "线上",

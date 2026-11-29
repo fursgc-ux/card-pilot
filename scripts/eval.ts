@@ -335,7 +335,8 @@ async function layerThree(c: EvalCase): Promise<AnswerLine> {
   });
   const line: AnswerLine = { id: c.id, result, problems: [] };
 
-  if (result.kind === "推荐") {
+  // 推荐和问答（查进度、问规则）都由模型照资料写，都要核对数字
+  if (result.kind === "推荐" || result.kind === "问答") {
     line.modelPassed = result.check?.ok === true;
     if (result.check && !result.check.ok)
       line.problems.push(
@@ -558,6 +559,14 @@ async function main() {
           90,
         )}ms（PRD 要求日常 P90 ≤ 3 秒）`,
     );
+    const answered = three.filter((l) => l.result.kind === "问答");
+    if (answered.length)
+      console.log(
+        `  查进度、问规则的题 P90 ${percentile(
+          answered.map((l) => l.result.ms.total),
+          90,
+        )}ms（比推荐多一次分流调用）`,
+      );
     if (called.length)
       console.log(
         `  用量：平均每题输入 ${Math.round(input / called.length)} token、输出 ${Math.round(output / called.length)} token；` +

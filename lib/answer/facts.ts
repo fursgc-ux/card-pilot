@@ -74,6 +74,12 @@ function hasActiveCampaigns(
   });
 }
 
+function enrollTipFact(rec: Recommendation, library: Library): string {
+  const tip = rec.enrollTip!;
+  const titles = tip.campaigns.map((c) => c.title).join("、");
+  return `报名提示：报名${titles}后，用${cardName(library, tip.cardId)}能比现在的推荐多省 ${formatMoney(tip.extra)}`;
+}
+
 export function buildFacts(
   rec: Recommendation,
   user: UserState,
@@ -84,14 +90,21 @@ export function buildFacts(
     `这笔消费：${formatMoney(q.amount)}，商户 ${q.merchant ?? "没说"}，类别 ${q.category ?? "不确定"}，在${q.region}，${q.channel}`,
   ];
 
+  // 一分钱都省不了时，不再"推荐某张卡、第二选择某张卡"，免得读起来像推荐了个省 ¥0.00 的选择（B22）；
+  // 有没报名的活动能拿时，报名提示照样给
   if (!rec.best || rec.best.saving.amount <= 0) {
     facts.push(
       hasActiveCampaigns(user, library, q.date)
         ? "这笔没有能拿的返现活动，刷哪张都省不了钱"
         : `你的几张卡在 ${q.date} 都没有进行中的活动（卡库里的活动都已结束），这笔刷哪张都没有返现`,
     );
+    if (rec.enrollTip) facts.push(enrollTipFact(rec, library));
+    facts.push(
+      `汇率：${rec.fx.provider}，金额都是估算${rec.fx.isFallback ? "（这次用的是备用汇率）" : ""}`,
+    );
+    return facts;
   }
-  if (rec.best) facts.push(...describeOption("推荐", rec.best, library));
+  facts.push(...describeOption("推荐", rec.best, library));
   if (rec.alternative)
     facts.push(...describeOption("第二选择", rec.alternative, library));
   // 第三张及以后的卡只说一句，再加上"额度已用完"这类原因：用户常会问"为什么不是我常用的那张"（D06）
@@ -102,12 +115,7 @@ export function buildFacts(
     for (const other of option.others)
       if (other.status === "已封顶") facts.push(describeOther(other));
   }
-  if (rec.enrollTip) {
-    const titles = rec.enrollTip.campaigns.map((c) => c.title).join("、");
-    facts.push(
-      `报名提示：报名${titles}后，用${cardName(library, rec.enrollTip.cardId)}能比现在的推荐多省 ${formatMoney(rec.enrollTip.extra)}`,
-    );
-  }
+  if (rec.enrollTip) facts.push(enrollTipFact(rec, library));
   facts.push(
     `汇率：${rec.fx.provider}，金额都是估算${rec.fx.isFallback ? "（这次用的是备用汇率）" : ""}`,
   );

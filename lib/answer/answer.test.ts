@@ -3,7 +3,8 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { ask, OTHER_REPLY, type AskContext } from "../ask";
+import { ask, type AskContext } from "../ask";
+import type { ClassifyResult } from "../qa/classify";
 import { campaigns, cards } from "../cards";
 import { fallbackFx } from "../fx";
 import type { Understanding } from "../understand/schema";
@@ -96,9 +97,17 @@ const coles = understanding({
   applePayAccepted: true,
 });
 
+// 单元测试里一律不调真模型：分流现在和理解同时发出，没替换的话会悄悄去调 DeepSeek
+const offline = {
+  classify: async (): Promise<ClassifyResult> => {
+    throw new Error("单元测试不调真模型");
+  },
+};
+
 describe("问答流程", () => {
   test("模型的解释数字都对得上：原样给用户", async () => {
     const result = await ask("Coles 58 刀刷哪张", ctx, {
+      ...offline,
       understand: fakeUnderstand(coles),
       explain: fakeExplain("推荐用建行，这笔 A$58.00 在 Coles。"),
     });
@@ -110,6 +119,7 @@ describe("问答流程", () => {
 
   test("模型编了数字：换成模板，模板里的数字全部来自资料", async () => {
     const result = await ask("Coles 58 刀刷哪张", ctx, {
+      ...offline,
       understand: fakeUnderstand(coles),
       explain: fakeExplain("用建行，大约能省 ¥99"),
     });
@@ -120,6 +130,7 @@ describe("问答流程", () => {
 
   test("解释超时：照样用模板给出推荐", async () => {
     const result = await ask("Coles 58 刀刷哪张", ctx, {
+      ...offline,
       understand: fakeUnderstand(coles),
       explain: async () => {
         throw new Error("timeout");
@@ -131,6 +142,7 @@ describe("问答流程", () => {
 
   test("不知道在门店还是网上买：先反问，不推荐", async () => {
     const result = await ask("想买显示器 600", ctx, {
+      ...offline,
       understand: fakeUnderstand(
         understanding({
           intent: "大额",
@@ -157,6 +169,7 @@ describe("问答流程", () => {
         },
       },
       {
+        ...offline,
         understand: fakeUnderstand({ ...coles, pastTense: true }),
         explain: fakeExplain("不该被调用"),
       },
@@ -165,18 +178,98 @@ describe("问答流程", () => {
     assert.match(result.text, /已经自动记上了/);
   });
 
-  test("其他类问题：先固定回复", async () => {
-    const result = await ask("建行 5% 还剩多少", ctx, {
-      understand: fakeUnderstand(understanding({ intent: "其他" })),
-      explain: fakeExplain("不该被调用"),
+  test("其他类问题：交给问答流程，分流、查事实、照事实回答", async () => {
+    const fakeClassify = async (): Promise<ClassifyResult> => ({
+      classification: {
+        type: "查进度",
+        campaignIds: ["ccb-study-dining-5pct"],
+        cardIds: [],
+        topic: null,
+      },
+      tokens: { input: 300, output: 20 },
+      ms: 5,
     });
-    assert.equal(result.kind, "暂不支持");
-    assert.equal(result.text, OTHER_REPLY);
+    const result = await ask("建行 5% 还剩多少", ctx, {
+      ...offline,
+      understand: fakeUnderstand(understanding({ intent: "其他" })),
+      classify: fakeClassify,
+      explain: fakeExplain("建行 5% 本月还剩 ¥100.00。"),
+    });
+    assert.equal(result.kind, "问答");
+    assert.equal(result.usedTemplate, false);
+    assert.equal(result.tokens.input, 100 + 300 + 200); // 理解 + 分流 + 解释
   });
 
-  test("卡号：在理解这一步就被拦下，不调模型", async () => {
-    const result = await ask("卡号 4123 4567 8901 2345", ctx);
+  test("并行：日常问答也发出了分流，它的用量算进总数（理解 100 + 解释 200 + 分流 300）", async () => {
+    const result = await ask("Coles 58 刀刷哪张", ctx, {
+      understand: fakeUnderstand(coles),
+      explain: fakeExplain("推荐用建行，这笔 A$58.00 在 Coles。"),
+      classify: async (): Promise<ClassifyResult> => ({
+        classification: {
+          type: "其他",
+          campaignIds: [],
+          cardIds: [],
+          topic: null,
+        },
+        tokens: { input: 300, output: 20 },
+        ms: 5,
+      }),
+    });
+    assert.equal(result.kind, "推荐");
+    assert.equal(result.tokens.input, 600);
+  });
+
+  test("并行：其他类问题用的是一开始就发出的那次分流，不会再调一次", async () => {
+    let calls = 0;
+    await ask("建行 5% 还剩多少", ctx, {
+      understand: fakeUnderstand(understanding({ intent: "其他" })),
+      explain: fakeExplain("建行 5% 本月还剩 ¥100.00。"),
+      classify: async (): Promise<ClassifyResult> => {
+        calls++;
+        return {
+          classification: {
+            type: "查进度",
+            campaignIds: ["ccb-study-dining-5pct"],
+            cardIds: [],
+            topic: null,
+          },
+          tokens: { input: 300, output: 20 },
+          ms: 5,
+        };
+      },
+    });
+    assert.equal(calls, 1);
+  });
+
+  test('B22 一分钱都省不了：资料里不再有"推荐""第二选择"，只说刷哪张都没返现', async () => {
+    const result = await ask(
+      "Coles 58 刀刷哪张",
+      { ...ctx, date: "2027-01-05" },
+      {
+        ...offline,
+        understand: fakeUnderstand(coles),
+        explain: fakeExplain("这笔刷哪张都没有返现。"),
+      },
+    );
+    const facts = (result.facts ?? []).join("\n");
+    assert.doesNotMatch(facts, /^推荐：|^第二选择：/m);
+    assert.match(facts, /都没有进行中的活动/);
+  });
+
+  test("卡号：在两路模型调用之前就被拦下，理解和分流都没收到", async () => {
+    let sent = false;
+    const result = await ask("卡号 4123 4567 8901 2345", ctx, {
+      understand: async () => {
+        sent = true;
+        throw new Error("卡号不该发给理解");
+      },
+      classify: async () => {
+        sent = true;
+        throw new Error("卡号不该发给分流");
+      },
+    });
     assert.equal(result.kind, "拦截");
+    assert.equal(sent, false); // 两路模型调用都没发出
     assert.equal(result.tokens.input, 0);
   });
 });
