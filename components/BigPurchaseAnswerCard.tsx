@@ -2,6 +2,7 @@ import type { BigPurchaseAnswer } from "@/lib/types";
 
 interface Props {
   answer: BigPurchaseAnswer;
+  withAgent?: boolean; // 下面会接着联网比价（第 6b 步）
 }
 
 // 一组信息：小标题 + 可信度标签 + 条目
@@ -20,7 +21,9 @@ function Group({
     <section className="py-3.5">
       <div className="flex items-center gap-2">
         <p className="text-sm font-semibold text-slate-900">{title}</p>
-        <span className={`rounded-full px-2 py-0.5 text-[11px] ${tagStyle}`}>{tag}</span>
+        <span className={`rounded-full px-2 py-0.5 text-[11px] ${tagStyle}`}>
+          {tag}
+        </span>
       </div>
       <ul className="mt-2.5 space-y-2.5">
         {items.map((item) => (
@@ -35,11 +38,13 @@ function Group({
 }
 
 // 大额购物的回答：卡内权益（确定）和外部优惠（需核实）分开放，最后给一份综合方案
-export default function BigPurchaseAnswerCard({ answer }: Props) {
+export default function BigPurchaseAnswerCard({ answer, withAgent }: Props) {
   return (
     <div className="surface px-4 pt-4">
       <p className="text-[15px] font-semibold text-slate-900">{answer.title}</p>
-      {answer.subtitle && <p className="mt-0.5 text-xs text-slate-500">{answer.subtitle}</p>}
+      {answer.subtitle && (
+        <p className="mt-0.5 text-xs text-slate-500">{answer.subtitle}</p>
+      )}
 
       <div className="mt-1 divide-y divide-slate-100">
         <Group
@@ -56,10 +61,14 @@ export default function BigPurchaseAnswerCard({ answer }: Props) {
             items={answer.externalDeals}
           />
         ) : (
-          // 外部优惠要联网比价，第 6 步做；先说清楚，免得用户以为没有
+          // 外部优惠要联网查：购物咨询会自动去查，结果在下面；只问刷哪张卡的，告诉用户怎么问
           <section className="py-3.5">
             <p className="text-sm font-semibold text-slate-900">外部优惠</p>
-            <p className="mt-1 text-xs text-slate-500">教育优惠、各家比价要联网查，下一版加上</p>
+            <p className="mt-1 text-xs text-slate-500">
+              {withAgent
+                ? "各家价格和教育优惠这类外部优惠，在下面的联网比价里"
+                : "想比各家价格、查教育优惠，可以问我“在哪买最便宜”"}
+            </p>
           </section>
         )}
         <section className="py-3.5">

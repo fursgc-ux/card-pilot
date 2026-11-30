@@ -1,3 +1,4 @@
+import type { AgentAnswer } from "./agent/types";
 import type { Money } from "./money";
 
 // 系统判断出的用户意图：日常快速，或大额深度
@@ -73,12 +74,22 @@ export interface TransactionRecord {
   cashbackNote: string;
 }
 
+// 联网比价（第 6b 步）：一条单独的助手消息，跟在方案卡后面
+export interface AgentState {
+  status: "running" | "done" | "failed";
+  progress: string; // 最新一条进度提示
+  answer?: AgentAnswer;
+  reply?: string; // 没查到时给用户的话
+}
+
 export interface ChatMessage {
   id: string;
   role: "user" | "assistant";
   text?: string;
   answer?: Answer;
   pending?: boolean; // 结论卡已经出了，解释还在写
+  withAgent?: boolean; // 方案卡下面会接着联网比价
+  agent?: AgentState;
 }
 
 // ===== 返现核对 =====

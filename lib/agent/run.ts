@@ -16,8 +16,7 @@
 import { google } from "@ai-sdk/google";
 import { generateText, isStepCount, tool, type LanguageModel } from "ai";
 import { z } from "zod";
-import { CURRENCIES, formatMoneyShort, minorPerMajor } from "../money";
-import { MERCHANT_CATEGORIES } from "../recommend/types";
+import { formatMoneyShort } from "../money";
 import { screenInput } from "../understand/guard";
 import { buildAgentAnswer, type AgentLog } from "./build";
 import {
@@ -27,6 +26,7 @@ import {
   MAX_STEPS,
 } from "./model";
 import { agentInstructions } from "./prompt";
+import { quoteInput, toPriceQuote } from "./schema";
 import {
   cardLabel,
   priceQuote,
@@ -76,23 +76,6 @@ export type AgentRun =
 
 export const AGENT_FAILED_REPLY =
   "联网比价这次没查到，先按上面的方案刷卡；也可以告诉我在哪家买、价格多少，我直接帮你算。";
-
-const quoteInput = z.object({
-  merchant: z.string().min(1).describe("商户英文官方名称，如 JB Hi-Fi、Apple"),
-  product: z
-    .string()
-    .min(1)
-    .describe("商品，写清型号和配置，如 MacBook Air 13 寸 M5 16GB/256GB"),
-  amount: z.number().positive().describe("标价，按元写，如 399 表示 399 澳元"),
-  currency: z.enum(CURRENCIES).describe("币种，澳洲商家一般是 AUD"),
-  category: z.enum(MERCHANT_CATEGORIES).optional(),
-  channel: z.enum(["线下", "线上"]).describe("网上下单写线上，去店里买写线下"),
-  applePayAccepted: z
-    .boolean()
-    .describe(
-      "付款时能不能用 Apple Pay；去店里一般能，网上看商家，不确定写 false",
-    ),
-});
 
 const dealInput = z.object({
   merchant: z.string().min(1),
@@ -154,22 +137,7 @@ export async function runAgent(
               商户: input.merchant,
               结果: `已经比了 ${MAX_MERCHANTS} 家，这家不算，直接写结论`,
             };
-          const result = priceQuote(
-            {
-              merchant: input.merchant,
-              product: input.product,
-              price: {
-                amount: Math.round(
-                  input.amount * minorPerMajor(input.currency),
-                ),
-                currency: input.currency,
-              },
-              category: input.category,
-              channel: input.channel,
-              applePayAccepted: input.applePayAccepted,
-            },
-            ctx,
-          );
+          const result = priceQuote(toPriceQuote(input), ctx);
           log.quotes.push(result);
           hooks.onProgress?.(
             `查到 ${input.merchant} ${formatMoneyShort(result.quote.price)}，正在算哪张卡最省…`,

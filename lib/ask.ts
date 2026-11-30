@@ -57,6 +57,9 @@ export interface AskResult {
   check?: NumberCheck; // 模型原文的数字核对结果
   usedTemplate?: boolean; // 是不是用了兜底模板
   classification?: Classification; // "其他"类问题：模型判的问题类型和挑出的活动
+  // 购物咨询（问在哪买、怎么买最划算）：页面拿到这个回答后，再去 /api/agent 联网比价（第 6b 步）。
+  // 按问的是什么启动，不按金额；只问刷哪张卡的不联网
+  agent?: boolean;
   ms: {
     total: number;
     understand: number;
@@ -89,7 +92,8 @@ function track<T>(promise: Promise<T>) {
 // 流程中途的通知：规则一算完就告诉调用方，页面先显示结论卡，不用等模型写完解释（第 5 步选型 B）
 export interface AskHooks {
   // 卡片一生成就通知（日常是结论卡，大额是方案卡，信息不全是"先看看"方案卡），页面先显示，不用等模型写解释
-  onCard?: (card: Answer) => void;
+  // agent：这是购物咨询，页面拿到卡片就可以去联网比价，不用等解释写完（第 6b 步）
+  onCard?: (card: Answer, extra: { agent: boolean }) => void;
 }
 
 export async function ask(
@@ -198,6 +202,7 @@ export async function ask(
     // 信息不全也不卡住：先按现在知道的给方案（门店、网上分别怎么刷），再请用户补充（B29）。
     // 补充时用代码写好的问法（"在门店付还是网上付"），比模型的"购买渠道"清楚（B28）
     const missing = query.missing;
+    const agent = u.shoppingAdvice;
     const card = buildOpenPlan(
       {
         amount: query.amount,
@@ -208,18 +213,23 @@ export async function ask(
         channel: u.channel,
         applePayAccepted: u.applePayAccepted,
         date: ctx.date,
+        agent,
       },
       missing,
       ctx.user,
       ctx.library,
       ctx.fx,
     );
-    hooks.onCard?.(card);
+    hooks.onCard?.(card, { agent });
     return done({
       kind: "待补充",
-      text: `先按现在知道的给你比了一下各张卡。告诉我${missing.join("、")}，我帮你算具体能省多少。`,
+      // 购物咨询要去联网查价格，就不让用户自己报价格了
+      text: agent
+        ? "先按现在知道的给你比了一下各张卡，接着去网上查各家的价格。"
+        : `先按现在知道的给你比了一下各张卡。告诉我${missing.join("、")}，我帮你算具体能省多少。`,
       understanding: u,
       card,
+      agent,
     });
   }
 
@@ -230,7 +240,7 @@ export async function ask(
     (u.intent === "大额"
       ? toPlanAnswer(recommendation, ctx.library)
       : toDailyAnswer(recommendation, ctx.library)) ?? undefined;
-  if (card) hooks.onCard?.(card);
+  if (card) hooks.onCard?.(card, { agent: u.shoppingAdvice });
   const facts = buildFacts(recommendation, ctx.user, ctx.library);
   const base = {
     kind: "推荐" as const,
@@ -238,6 +248,7 @@ export async function ask(
     recommendation,
     card,
     facts,
+    agent: u.shoppingAdvice,
   };
   try {
     const explained = await deps.explain(fullText, facts);

@@ -35,6 +35,9 @@ export interface OpenPlanInput {
   channel: "线下" | "线上" | null; // null：两种都列
   applePayAccepted: boolean | null;
   date: string;
+  // 购物咨询，下面接着联网比价（第 6b 步）：方案卡只列每种付法的首选，比价卡才是主角；
+  // 也不再请用户自己报价格。试用时方案卡列了 6 张卡，把比价结果挤到了两屏之后
+  agent?: boolean;
 }
 
 // 上限够用到多少钱：这笔参考金额 + 剩下的额度还能"装下"多少消费（取最紧的那个活动）
@@ -88,7 +91,7 @@ function channelLines(
 
   return rec.options
     .filter((option) => option.saving.amount > 0)
-    .slice(0, TOP)
+    .slice(0, input.agent ? 1 : TOP)
     .map((option, index) => {
       const rate = ((option.saving.amount / spendCny) * 100).toFixed(1);
       const limit = coverage(option, reference, library, fx);
@@ -131,7 +134,9 @@ export function buildOpenPlan(
   const plan = [
     `付款时如果让你选人民币还是${local}结算，选${local}：选人民币通常要多付一笔换汇差价`,
     "看一下有没有刷卡附加费（surcharge），有的话算进成本再决定",
-    `告诉我${missing.join("、")}，我帮你算具体能省多少`,
+    input.agent
+      ? "各家价格我去网上查，查到后按各家价格算到手成本，结果在下面"
+      : `告诉我${missing.join("、")}，我帮你算具体能省多少`,
   ];
   return {
     kind: "big_purchase",

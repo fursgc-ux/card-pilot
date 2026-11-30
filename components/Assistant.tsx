@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import type { AgentAnswer } from "@/lib/agent/types";
 import type { Answer, ChatMessage, Intent } from "@/lib/types";
+import AgentCompareCard from "./AgentCompareCard";
 import BigPurchaseAnswerCard from "./BigPurchaseAnswerCard";
 import Composer from "./Composer";
 import DailyAnswerCard from "./DailyAnswerCard";
@@ -12,8 +14,41 @@ interface Props {
 
 // 问答接口发来的两种消息
 type AskEvent =
-  | { type: "card"; card: Answer }
-  | { type: "final"; kind: string; text: string; usedTemplate: boolean };
+  | { type: "card"; card: Answer; agent?: boolean }
+  | {
+      type: "final";
+      kind: string;
+      text: string;
+      usedTemplate: boolean;
+      agent?: boolean;
+    };
+
+// 联网比价接口发来的三种消息（app/api/agent/route.ts）
+type AgentEvent =
+  | { type: "progress"; text: string }
+  | { type: "agent"; answer: AgentAnswer }
+  | { type: "agent_failed"; reply: string };
+
+const AGENT_FAILED = "联网比价这次没查到，先按上面的方案刷卡。";
+
+// 读一行一个 JSON 的流，每读到一行交给 onEvent
+async function readLines<T>(response: Response, onEvent: (event: T) => void) {
+  const reader = response
+    .body!.pipeThrough(new TextDecoderStream())
+    .getReader();
+  let buffer = "";
+  for (;;) {
+    const { value, done } = await reader.read();
+    if (done) break;
+    buffer += value;
+    let newline;
+    while ((newline = buffer.indexOf("\n")) >= 0) {
+      const line = buffer.slice(0, newline).trim();
+      buffer = buffer.slice(newline + 1);
+      if (line) onEvent(JSON.parse(line) as T);
+    }
+  }
+}
 
 // 示例问题前的小图标：日常消费用购物车，大额购物用星星
 function PromptIcon({ intent }: { intent: Intent }) {
@@ -62,19 +97,61 @@ export default function Assistant({ examplePrompts }: Props) {
     );
   }
 
+  // 购物咨询：方案卡一出来就去联网比价，结果作为一条新消息跟在后面（第 6b 步）。
+  // 不等解释写完，能早一两秒开始；比价慢了或出错，上面的方案卡照样在
+  async function startAgent(question: string) {
+    const id = crypto.randomUUID();
+    upsert(id, {
+      agent: { status: "running", progress: "正在联网查各家的价格…" },
+    });
+    try {
+      const response = await fetch("/api/agent", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question }),
+      });
+      if (!response.ok || !response.body) throw new Error();
+      let finished = false;
+      await readLines<AgentEvent>(response, (event) => {
+        if (event.type === "progress")
+          upsert(id, { agent: { status: "running", progress: event.text } });
+        else {
+          finished = true;
+          upsert(id, {
+            agent:
+              event.type === "agent"
+                ? { status: "done", progress: "", answer: event.answer }
+                : { status: "failed", progress: "", reply: event.reply },
+          });
+        }
+      });
+      if (!finished) throw new Error();
+    } catch {
+      upsert(id, {
+        agent: { status: "failed", progress: "", reply: AGENT_FAILED },
+      });
+    }
+  }
+
   // 问答接口一行一个 JSON：先来结论卡（card），再来核对过的解释（final），见 app/api/ask/route.ts
-  function handle(id: string, event: AskEvent, question: string) {
+  function handle(
+    id: string,
+    event: AskEvent,
+    question: string,
+    agentQuestion: string,
+  ) {
     if (event.type === "card") {
-      upsert(id, { answer: event.card, pending: true });
+      upsert(id, { answer: event.card, pending: true, withAgent: event.agent });
       setThinking(false);
+      if (event.agent) void startAgent(agentQuestion);
     } else {
       upsert(id, { text: event.text, pending: false });
-      // 这次是反问：记下来，用户下一句和原来的问题一起理解
-      // 反问、或者"先看看"之后请用户补充：用户下一句多半是在补充，要和原来的问题一起理解
-      pendingAsk.current =
-        event.kind === "反问" || event.kind === "待补充"
-          ? { question, askBack: event.text }
-          : null;
+      // 反问、或者"先看看"之后请用户补充：用户下一句多半是在补充，要和原来的问题一起理解。
+      // 购物咨询（agent）不算：它自己去联网查了，没有请用户补充。第 6b 步试用时，
+      // 问完 AirPods 再问 Coach，Coach 被当成了补充，联网比价查的还是 AirPods（B35）
+      const waiting =
+        event.kind === "反问" || (event.kind === "待补充" && !event.agent);
+      pendingAsk.current = waiting ? { question, askBack: event.text } : null;
     }
   }
 
@@ -99,6 +176,11 @@ export default function Assistant({ examplePrompts }: Props) {
     const fullQuestion = previous
       ? `${previous.question}；${question}`
       : question;
+    // 交给联网比价的问题：分清哪句是之前问的、哪句是刚补充的，
+    // 补充本身是个新问题时，Agent 只按补充来查（lib/agent/prompt.ts）
+    const agentQuestion = previous
+      ? `之前的问题：${previous.question}\n用户补充：${question}`
+      : question;
     try {
       const response = await fetch("/api/ask", {
         method: "POST",
@@ -114,21 +196,9 @@ export default function Assistant({ examplePrompts }: Props) {
         upsert(id, { text: error?.error ?? "暂时连不上，稍后再试一次。" });
         return;
       }
-      const reader = response.body
-        .pipeThrough(new TextDecoderStream())
-        .getReader();
-      let buffer = "";
-      for (;;) {
-        const { value, done } = await reader.read();
-        if (done) break;
-        buffer += value;
-        let newline;
-        while ((newline = buffer.indexOf("\n")) >= 0) {
-          const line = buffer.slice(0, newline).trim();
-          buffer = buffer.slice(newline + 1);
-          if (line) handle(id, JSON.parse(line) as AskEvent, fullQuestion);
-        }
-      }
+      await readLines<AskEvent>(response, (event) =>
+        handle(id, event, fullQuestion, agentQuestion),
+      );
     } catch {
       upsert(id, { text: "暂时连不上，稍后再试一次。", pending: false });
     } finally {
@@ -186,11 +256,15 @@ export default function Assistant({ examplePrompts }: Props) {
         ) : (
           <div key={message.id} className="flex flex-col gap-3">
             {message.answer?.kind === "big_purchase" && (
-              <BigPurchaseAnswerCard answer={message.answer} />
+              <BigPurchaseAnswerCard
+                answer={message.answer}
+                withAgent={message.withAgent}
+              />
             )}
             {message.answer?.kind === "daily" && (
               <DailyAnswerCard answer={message.answer} />
             )}
+            {message.agent && <AgentCompareCard state={message.agent} />}
             {message.pending && (
               <p className="text-sm text-slate-500">正在写推荐理由…</p>
             )}

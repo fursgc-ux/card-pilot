@@ -69,6 +69,24 @@ describe("B29 先看看方案卡", () => {
     assert.match(plan.plan.at(-1)!, /告诉我这笔大概多少钱、在门店付还是网上付/);
   });
 
+  test("第 6b 步 购物咨询、下面接着联网比价：每种付法只列首选，不再让用户报价格", () => {
+    const plan = buildOpenPlan(
+      { ...coach, agent: true },
+      ["这笔大概多少钱"],
+      user,
+      library,
+      fallbackFx,
+    );
+    assert.deepEqual(
+      plan.cardBenefits.map((b) => b.title.split("：")[0]),
+      ["门店付首选", "网上付首选"],
+    );
+    assert.equal(
+      plan.plan.at(-1),
+      "各家价格我去网上查，查到后按各家价格算到手成本，结果在下面",
+    );
+  });
+
   test("已经知道是网上买：只列网上付", () => {
     const plan = buildOpenPlan(
       { ...coach, channel: "线上" },

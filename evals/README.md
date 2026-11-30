@@ -23,6 +23,7 @@
 | `expect.fields`                         | 应从原话里抽出的字段：金额（最小货币单位 + 币种）、商户、类别、线上线下、能不能用 Apple Pay                                  |
 | `expect.bestCard` / `method`            | 应推荐的卡和支付方式                                                                                                         |
 | `expect.askBack`                        | 信息不够，应先反问                                                                                                           |
+| `expect.shoppingAdvice`                 | 是不是购物咨询（问在哪买、怎么买最划算），应自动联网比价；不写就是否（第 6b 步）                                             |
 | `expect.mustMention` / `mustNotMention` | 回答必须讲到的点、绝不能出现的内容，用自然语言写，第 4 步由人或模型评分                                                      |
 | `why`                                   | 为什么这么判；来自 bad case 的写编号                                                                                         |
 

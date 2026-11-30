@@ -4,7 +4,7 @@
 
 import { campaignsForCard } from "../card-library";
 import { formatMoney } from "../money";
-import { whySecond } from "./view";
+import { blockedBy, whySwitched } from "./view";
 import type { Library } from "../recommend/engine";
 import type {
   CardOption,
@@ -40,8 +40,20 @@ function describeCounted(line: RewardLine): string {
   return `计入：${line.title}，${parts.join("；")}`;
 }
 
-function describeOther(line: RewardLine): string {
-  return `没算进去：${line.title}（${line.status}）：${line.reasons.join("；")}`;
+function describeOther(
+  line: RewardLine,
+  option: CardOption,
+  library: Library,
+): string {
+  const blocker =
+    line.status === "未报名" ? blockedBy(line, option, library) : undefined;
+  const reasons = blocker
+    ? [
+        ...line.reasons,
+        `就算报名，也不能和"${blocker.title}"同时拿，这笔只算更划算的一个`,
+      ]
+    : line.reasons;
+  return `没算进去：${line.title}（${line.status}）：${reasons.join("；")}`;
 }
 
 function describeOption(
@@ -54,7 +66,8 @@ function describeOption(
   ];
   for (const reward of option.rewards) lines.push(describeCounted(reward));
   for (const other of option.others)
-    if (WORTH_TELLING.includes(other.status)) lines.push(describeOther(other));
+    if (WORTH_TELLING.includes(other.status))
+      lines.push(describeOther(other, option, library));
   if (option.fxFee && option.fxFee.amount > 0)
     lines.push(`货币转换费 ${formatMoney(option.fxFee)}，已经扣掉`);
   for (const warning of option.warnings) lines.push(`提醒：${warning}`);
@@ -109,15 +122,16 @@ export function buildFacts(
   if (rec.alternative)
     facts.push(...describeOption("第二选择", rec.alternative, library));
   // 第二名本来更划算、只是额度快用完：代码判断好原因，模型照着说（B26）
-  const why = whySecond(rec, library);
-  if (why) facts.push(`为什么不是第二选择：${why}`);
+  const why = whySwitched(rec, library);
+  if (why) facts.push(`为什么换了卡：${why}`);
   // 第三张及以后的卡只说一句，再加上"额度已用完"这类原因：用户常会问"为什么不是我常用的那张"（D06）
   for (const option of rec.options.slice(2)) {
     facts.push(
       `其他卡：${cardName(library, option.cardId)}，预计省 ${formatMoney(option.saving)}`,
     );
     for (const other of option.others)
-      if (other.status === "已封顶") facts.push(describeOther(other));
+      if (other.status === "已封顶")
+        facts.push(describeOther(other, option, library));
   }
   if (rec.enrollTip) facts.push(enrollTipFact(rec, library));
   facts.push(

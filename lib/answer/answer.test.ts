@@ -44,6 +44,7 @@ describe("数字核对", () => {
 const understanding = (fields: Partial<Understanding>): Understanding => ({
   intent: "日常",
   pastTense: false,
+  shoppingAdvice: false,
   amount: null,
   currency: null,
   merchant: null,
@@ -170,6 +171,37 @@ describe("问答流程", () => {
         : [];
     assert.ok(titles.some((t) => t.startsWith("门店付")));
     assert.ok(titles.some((t) => t.startsWith("网上付")));
+  });
+
+  test("第 6b 步 购物咨询：先给方案卡，标记要联网比价，不让用户自己报价格", async () => {
+    const result = await ask("想买 AirPods Pro 3，在哪买最便宜？", ctx, {
+      ...offline,
+      understand: fakeUnderstand(
+        understanding({
+          intent: "大额",
+          shoppingAdvice: true,
+          category: "电子产品",
+          missing: ["这笔大概多少钱"],
+        }),
+      ),
+      explain: fakeExplain("不该被调用"),
+    });
+    assert.equal(result.kind, "待补充");
+    assert.equal(result.agent, true);
+    assert.equal(result.card?.kind, "big_purchase");
+    assert.equal(
+      result.text,
+      "先按现在知道的给你比了一下各张卡，接着去网上查各家的价格。",
+    );
+  });
+
+  test("第 6b 步 只问刷哪张卡：不联网比价", async () => {
+    const result = await ask("Coles 58 刀刷哪张", ctx, {
+      ...offline,
+      understand: fakeUnderstand(coles),
+      explain: fakeExplain("推荐用建行，这笔 A$58.00 在 Coles。"),
+    });
+    assert.equal(result.agent, false);
   });
 
   test("B28 回答反问：原来的问题一起交给理解，补充的话不再被当成新问题", async () => {

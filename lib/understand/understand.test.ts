@@ -41,6 +41,7 @@ describe("红线拦截", () => {
 const base: Understanding = {
   intent: "日常",
   pastTense: false,
+  shoppingAdvice: false,
   amount: null,
   currency: null,
   merchant: null,

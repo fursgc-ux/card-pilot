@@ -50,11 +50,13 @@ export interface ComparisonRow {
   bestCard: {
     cardId: string;
     card: string;
+    network: string; // 小卡面上显示的卡组织
     method: PaymentMethod;
     saving: Money;
   } | null;
   netCost: Money;
   quote: PriceQuote; // 用户改价格时（第 6b 步），拿它换个价格重算
+  userPrice?: boolean; // 价格是用户自己填的（"价格不对？改一下"），不再标"需核实"
 }
 
 export interface AgentAnswer {

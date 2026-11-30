@@ -1,7 +1,8 @@
 // 问答接口：POST /api/ask，请求体 { "text": "Coles 58 刀刷哪张" }；
 // 回答反问时再带上 "previous": { "question": 原来的问题, "askBack": 反问 }（B28）。
 // 返回一行一个 JSON 的流（NDJSON），分两次发（第 5 步选型 B）：
-//   {"type":"card","card":{…}}   卡片一生成就发：日常是结论卡（省得到钱时才有），大额是方案卡，信息不全是"先看看"方案卡；数字全部由代码生成
+//   {"type":"card","card":{…},"agent":false}   卡片一生成就发：日常是结论卡（省得到钱时才有），大额是方案卡，信息不全是"先看看"方案卡；数字全部由代码生成。
+//     agent 为 true 表示这是购物咨询，页面接着去 /api/agent 联网比价（第 6b 步）
 //   {"type":"final","kind":"推荐","text":"…","usedTemplate":false,"ms":{…}}   模型写完解释、数字核对完再发
 // 解释整段核对完才发，没核对过的数字不会出现在用户面前。
 // 用户是示例用户（data/mock/cards.ts 的三张卡和报名情况）；本月已用额度要等 M4 接数据库，现在按都没用算。
@@ -14,20 +15,10 @@ import {
 import { ask } from "@/lib/ask";
 import { campaigns, cards } from "@/lib/cards";
 import { merchantNotes } from "@/lib/merchants";
-import { appToday, melbourneToday } from "@/lib/dates";
-import { fetchFxRates, type FxTable } from "@/lib/fx";
+import { appToday } from "@/lib/dates";
+import { fxFor } from "@/lib/fx-cache";
 
 const MAX_LENGTH = 300; // 一句话够用了；太长的输入多半不是在问刷哪张卡，也会拖慢、变贵
-
-// 汇率一天只取一次，同一天的提问共用，省下每次查汇率的时间（最慢要等 3 秒超时）。
-// 取失败退回备用汇率时不缓存，下一次提问再试
-let fxCache: { date: string; table: FxTable } | null = null;
-async function fxFor(date: string): Promise<FxTable> {
-  if (fxCache?.date === date) return fxCache.table;
-  const table = await fetchFxRates(date, melbourneToday());
-  if (!table.isFallback) fxCache = { date, table };
-  return table;
-}
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
@@ -83,7 +74,7 @@ export async function POST(request: Request) {
           {},
           {
             // 卡片（结论卡 / 方案卡）由 ask() 生成，一出来就先发给页面
-            onCard: (card) => send({ type: "card", card }),
+            onCard: (card, { agent }) => send({ type: "card", card, agent }),
           },
         );
         send({
@@ -92,6 +83,8 @@ export async function POST(request: Request) {
           text: result.text,
           usedTemplate: result.usedTemplate ?? false,
           ms: result.ms,
+          // 购物咨询会自己去联网查，没有在等用户补充；页面不要把下一句当成补充（B35）
+          agent: result.agent ?? false,
         });
       } catch {
         send({

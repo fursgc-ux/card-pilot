@@ -48,11 +48,14 @@ export function plainText(text: string): string {
     .trim();
 }
 
-function toRow(
+export function toRow(
   r: QuoteResult,
   sources: WebSource[],
   library: Library,
 ): ComparisonRow {
+  const network = r.best
+    ? (library.cards.find((c) => c.id === r.best!.cardId)?.network ?? "")
+    : "";
   return {
     merchant: r.quote.merchant,
     product: r.quote.product,
@@ -62,6 +65,7 @@ function toRow(
       ? {
           cardId: r.best.cardId,
           card: cardLabel(r.best.cardId, library),
+          network,
           method: r.best.method,
           saving: r.best.saving,
         }

@@ -2,8 +2,12 @@
 // 所以理解、计算一完成就能先显示，不用等模型写解释（第 5 步选型 B）。
 
 import { currencyName, formatMoney } from "../money";
-import type { Library } from "../recommend/engine";
-import type { CardOption, Recommendation } from "../recommend/types";
+import { canStack, type Library } from "../recommend/engine";
+import type {
+  CardOption,
+  Recommendation,
+  RewardLine,
+} from "../recommend/types";
 import type { Answer, BigPurchaseAnswer, DailyAnswer } from "../types";
 
 const MAX_NOTES = 3; // 卡片上的提醒最多 3 条，再多就成了堆砌（项目主人反馈）
@@ -12,16 +16,37 @@ function cardOf(library: Library, cardId: string) {
   return library.cards.find((c) => c.id === cardId);
 }
 
+// 没报名的活动，和已经算进这笔的哪一个不能同时拿（中行的活动写明都不叠加）。
+// 第 6b 步试用发现：只写"要先报名"，模型就说成"先报名才能叠加"（B34）
+export function blockedBy(
+  line: RewardLine,
+  option: CardOption,
+  library: Library,
+): RewardLine | undefined {
+  const campaign = library.campaigns.find((c) => c.id === line.campaignId);
+  if (!campaign) return undefined;
+  return option.rewards.find((counted) => {
+    const other = library.campaigns.find((c) => c.id === counted.campaignId);
+    return other ? !canStack(campaign, other) : false;
+  });
+}
+
 // 要提醒用户的事：没报名、额度用完、商户可能不在范围、报名要求没确认、入账方式没确认
-function notesFor(option: CardOption): string[] {
+function notesFor(option: CardOption, library: Library): string[] {
   const notes: string[] = [];
   for (const line of option.rewards) {
     if (line.needEnroll === "未确认")
       notes.push(`"${line.title}"要不要报名还没确认，建议先在 App 里看一眼`);
   }
   for (const line of option.others) {
-    if (line.status === "未报名")
-      notes.push(`"${line.title}"要先报名，没算进这笔`);
+    if (line.status === "未报名") {
+      const blocker = blockedBy(line, option, library);
+      notes.push(
+        blocker
+          ? `"${line.title}"没报名；它和"${blocker.title}"不能同时拿，这笔报了也只算更划算的一个`
+          : `"${line.title}"要先报名，没算进这笔`,
+      );
+    }
     if (line.status === "已封顶") notes.push(`"${line.title}"本期额度已用完`);
     if (line.status === "可能适用")
       notes.push(`"${line.title}"可能适用：${line.reasons[0]}`);
@@ -30,16 +55,30 @@ function notesFor(option: CardOption): string[] {
   return notes;
 }
 
-// 第二名本来更划算、只是被额度截住了：由代码判断并写出原因，不让模型自己从数字里推（B26）。
-// "本来更划算"的标准：把被每周、每月额度截掉的部分加回去，第二名会超过第一名。
-export function whySecond(
+// 别的卡本来更划算、只是被额度截住了：由代码判断并写出原因，不让模型自己从数字里推（B26）。
+// "本来更划算"的标准：把被每周、每月额度截掉的部分加回去，那张卡会超过第一名。
+export function whySwitched(
   rec: Recommendation,
   library: Library,
 ): string | null {
   const best = rec.best;
-  const second = rec.alternative;
-  if (!best || !second) return null;
-  const capped = [...second.rewards, ...second.others].filter(
+  if (!best) return null;
+  // 不只看第二名：D06 里中行 3% 封顶后只剩 1%，和建行 1% 打平，第二名排成了建行，
+  // 原来只看第二名就漏掉了"中行平时更划算"这个原因，解释写不写全凭模型（第 6b 步评测）
+  for (const other of rec.options) {
+    if (other === best) continue;
+    const why = switchedFrom(other, best, library);
+    if (why) return why;
+  }
+  return null;
+}
+
+function switchedFrom(
+  other: CardOption,
+  best: CardOption,
+  library: Library,
+): string | null {
+  const capped = [...other.rewards, ...other.others].filter(
     (line) =>
       line.uncappedCny && (line.status === "计入" || line.status === "已封顶"),
   );
@@ -48,8 +87,8 @@ export function whySecond(
     (sum, line) => sum + line.uncappedCny!.amount - line.amountCny.amount,
     0,
   );
-  if (second.saving.amount + lost <= best.saving.amount) return null;
-  const name = cardOf(library, second.cardId)?.name ?? second.cardId;
+  if (other.saving.amount + lost <= best.saving.amount) return null;
+  const name = cardOf(library, other.cardId)?.name ?? other.cardId;
   const reasons = capped.map((line) =>
     line.status === "已封顶"
       ? `"${line.title}"本期额度已用完`
@@ -68,7 +107,7 @@ export function toDailyAnswer(
   const card = cardOf(library, best.cardId);
   if (!card) return null;
 
-  const notes = notesFor(best);
+  const notes = notesFor(best, library);
   if (rec.enrollTip) {
     const titles = rec.enrollTip.campaigns
       .map((c) => `"${c.title}"`)
@@ -80,7 +119,7 @@ export function toDailyAnswer(
     );
   }
   // "为什么不是平时那张"最先说：用户最可能疑惑的就是这个
-  const why = whySecond(rec, library);
+  const why = whySwitched(rec, library);
   if (why) notes.unshift(why);
 
   const second = rec.alternative;
@@ -161,7 +200,7 @@ export function toPlanAnswer(
         "；",
       ),
     });
-    const why = whySecond(rec, library);
+    const why = whySwitched(rec, library);
     if (why) cardBenefits.push({ title: "为什么不是平时那张", detail: why });
     if (rec.alternative && rec.alternative.saving.amount > 0)
       cardBenefits.push({

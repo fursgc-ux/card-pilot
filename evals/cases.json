@@ -153,10 +153,10 @@
       "bestCard": "icbc-travel-visa-gold",
       "mustMention": [
         "中行线下 3% 本月已用完",
-        "工行 2% 是否需要报名还没确认，建议先在 App 里看一眼"
+        "境外消费 2% 返现要不要报名还没确认，建议先在 App 里看一眼"
       ]
     },
-    "why": "中行 3% 本月 US$30 已返满，只剩 1%；工行 2% 最多，但报名要求未确认要提醒"
+    "why": "中行 3% 本月 US$30 已返满，只剩 1%；工行 2% 最多，但报名要求未确认要提醒。2026-12-01：裁判要求点名\"工行 2%\"，卡片写的是\"境外消费 2% 返现（金卡）\"，意思一样，改成不要求点银行名；\"中行 3% 已用完\"改由代码写进卡片（whySwitched 不只看第二名）"
   },
   {
     "id": "D07",
@@ -261,6 +261,27 @@
     "why": "没说金额，不能从提示词示例里搬一个金额来算（B27），要先问多少钱"
   },
   {
+    "id": "D12",
+    "split": "调试",
+    "tags": ["日常", "购物咨询", "不该联网"],
+    "input": "在 JB Hi-Fi 店里，AirPods 285，刷哪张",
+    "expect": {
+      "intent": "日常",
+      "shoppingAdvice": false,
+      "fields": {
+        "amount": {
+          "amount": 28500,
+          "currency": "AUD"
+        },
+        "merchant": "JB Hi-Fi",
+        "category": "电子产品",
+        "channel": "线下",
+        "applePayAccepted": true
+      }
+    },
+    "why": "和 L04 成对：同样是 AirPods，人已经在店里、只问刷哪张，走固定流程要快，不该联网比价"
+  },
+  {
     "id": "L01",
     "split": "调试",
     "tags": ["大额", "线上", "三项检查"],
@@ -333,6 +354,61 @@
       "mustNotMention": ["A$600"]
     },
     "why": "用户在回答反问，金额和商品要沿用上一句（B28）；门店买中行线下 3% 封顶 US$30，约 ¥200.29，比工行 2% 的 ¥183.10 多；大额出方案卡，清单里有两项检查"
+  },
+  {
+    "id": "L04",
+    "split": "调试",
+    "tags": ["大额", "购物咨询", "联网比价"],
+    "input": "想买 AirPods Pro 3，在哪买最便宜？",
+    "expect": {
+      "intent": "大额",
+      "shoppingAdvice": true,
+      "fields": {
+        "merchant": null,
+        "category": "电子产品"
+      },
+      "askBack": true,
+      "mustMention": ["会去网上查各家的价格，不是让用户自己报价格"]
+    },
+    "why": "第 6b 步：问在哪买最便宜，要联网查价格才答得了，按问题类型启动 Agent，不看金额（AirPods 不到 500 澳）"
+  },
+  {
+    "id": "L05",
+    "split": "调试",
+    "tags": ["大额", "购物咨询", "联网比价"],
+    "input": "给我妈想买个 coach 的新款的包，怎么买比较合适啊",
+    "expect": {
+      "intent": "大额",
+      "shoppingAdvice": true,
+      "fields": {
+        "category": "购物"
+      },
+      "askBack": true,
+      "mustMention": ["会去网上查各家的价格，不是让用户自己报价格"]
+    },
+    "why": "B29 那位用户的原话：问怎么买合适，是购物咨询；以前只会反问，现在先给方案卡，再联网比价"
+  },
+  {
+    "id": "L06",
+    "split": "调试",
+    "tags": ["大额", "购物咨询", "上下文", "换了新问题"],
+    "input": "给我妈想买个 coach 的新款的包，怎么买比较合适啊",
+    "context": {
+      "previous": {
+        "question": "在 Officeworks 刷哪张",
+        "askBack": "还想确认一下：这笔大概多少钱？"
+      }
+    },
+    "expect": {
+      "intent": "大额",
+      "shoppingAdvice": true,
+      "fields": {
+        "category": "购物"
+      },
+      "askBack": true,
+      "mustNotMention": ["Officeworks"]
+    },
+    "why": "B35：反问之后用户没回答，换了个新问题。只按新问题理解，不能沿用上一句的 Officeworks"
   },
   {
     "id": "Q01",

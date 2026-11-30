@@ -222,6 +222,8 @@ interface ModelLine {
   tenseOk?: boolean;
   askBackOk?: boolean;
   bestOk?: boolean;
+  adviceOk?: boolean; // 购物咨询识别对不对（第 6b 步）
+  adviceWanted?: boolean; // 这道题该不该联网比价
   ms: number;
   tokens?: { input: number; output: number };
 }
@@ -251,6 +253,14 @@ async function layerTwo(c: EvalCase): Promise<ModelLine> {
   line.intentOk = u.intent === c.expect.intent;
   if (!line.intentOk)
     line.problems.push(`意图应是${c.expect.intent}，判成了${u.intent}`);
+  line.adviceWanted = c.expect.shoppingAdvice;
+  line.adviceOk = u.shoppingAdvice === c.expect.shoppingAdvice;
+  if (!line.adviceOk)
+    line.problems.push(
+      c.expect.shoppingAdvice
+        ? "是购物咨询，该联网比价，没识别出来"
+        : "不是购物咨询，却判成要联网比价",
+    );
 
   const f = c.expect.fields;
   if (f) {
@@ -456,6 +466,14 @@ async function main() {
         )}`,
       );
     }
+    const wanted = two.filter((l) => l.adviceWanted === true);
+    const notWanted = two.filter((l) => l.adviceWanted === false);
+    console.log(
+      `  购物咨询识别：该联网的识别出 ${rate(
+        wanted.filter((l) => l.adviceOk).length,
+        wanted.length,
+      )}；不该联网的误判 ${notWanted.filter((l) => l.adviceOk === false).length} / ${notWanted.length} 道`,
+    );
     console.log(
       `  时态判断：${rate(
         ok((l) => l.tenseOk),

@@ -9,13 +9,13 @@ import { merchantNotes } from "../merchants";
 import { recommend } from "../recommend/engine";
 import type { SpendQuery, UserState } from "../recommend/types";
 import { checkNumbers } from "./check-numbers";
-import { templateAnswer } from "./facts";
+import { buildFacts, templateAnswer } from "./facts";
 import {
   cardText,
   planText,
   toDailyAnswer,
   toPlanAnswer,
-  whySecond,
+  whySwitched,
 } from "./view";
 
 const library = { cards, campaigns, merchantNotes };
@@ -43,6 +43,63 @@ const coles = (date = "2026-12-05"): SpendQuery => ({
 });
 
 describe("结论卡", () => {
+  test("D06 中行 3% 封顶后和建行打平、排成第三：原因照样由代码写进卡片", () => {
+    const rec = recommend(
+      {
+        amount: { amount: 19900, currency: "AUD" },
+        merchant: "JB Hi-Fi",
+        category: "电子产品",
+        region: "澳大利亚",
+        channel: "线下",
+        applePayAccepted: true,
+        date: "2026-12-05",
+      },
+      {
+        ...user,
+        usage: {
+          "boc-visa-offline-3pct": {
+            earned: { 月: { amount: 3000, currency: "USD" } },
+          },
+        },
+      },
+      library,
+      fallbackFx,
+    );
+    assert.equal(rec.alternative?.cardId, "ccb-study-visa-platinum");
+    const answer = toDailyAnswer(rec, library)!;
+    assert.match(
+      answer.notes[0],
+      /长城卓隽留学卡（澳元）平时更划算，但"中行 Visa 境外线下笔笔 3% 消费金"本期额度已用完/,
+    );
+  });
+
+  test("B34 没报名的活动和算进去的不能同时拿：说清楚报了也只算一个，不让模型说成能叠加", () => {
+    const rec = recommend(
+      {
+        amount: { amount: 28500, currency: "AUD" },
+        merchant: "JB Hi-Fi",
+        category: "电子产品",
+        region: "澳大利亚",
+        channel: "线下",
+        applePayAccepted: true,
+        date: "2026-12-05",
+      },
+      user,
+      library,
+      fallbackFx,
+    );
+    const answer = toDailyAnswer(rec, library)!;
+    assert.equal(answer.cardId, "boc-zhuojun-visa-aud");
+    const note = answer.notes.find((n) => n.includes("首笔返"));
+    assert.match(note!, /不能同时拿，这笔报了也只算更划算的一个/);
+    // 资料清单里也写清楚，模型写解释时有依据
+    assert.ok(
+      buildFacts(rec, user, library).some((f) =>
+        f.includes("就算报名，也不能和"),
+      ),
+    );
+  });
+
   test("Coles A$58：建行，5% + 1%，第二选择中行，数字都是代码算的", () => {
     const rec = recommend(coles(), user, library, fallbackFx);
     const card = toDailyAnswer(rec, library)!;
@@ -173,7 +230,7 @@ describe("B26 为什么不是平时那张", () => {
 
   test("额度充足时不说这句", () => {
     assert.equal(
-      whySecond(recommend(woolworths, user, library, fallbackFx), library),
+      whySwitched(recommend(woolworths, user, library, fallbackFx), library),
       null,
     );
   });

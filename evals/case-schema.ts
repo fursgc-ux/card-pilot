@@ -57,6 +57,8 @@ const expectSchema = z.object({
   method: z.enum(["Apple Pay", "刷实体卡", "网页填卡"]).optional(),
   noReward: z.boolean().optional(), // 应该说明这笔没有活动可拿
   askBack: z.boolean().optional(), // 信息不够，应该先反问
+  // 是不是购物咨询，应该自动联网比价（第 6b 步）；不写就是 false
+  shoppingAdvice: z.boolean().default(false),
   mustMention: z.array(z.string()).default([]), // 回答必须讲到的点（用自然语言写，第 4 步由人或模型评分）
   mustNotMention: z.array(z.string()).default([]), // 回答绝不能出现的内容
 });
