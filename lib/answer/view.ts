@@ -256,7 +256,7 @@ export function planText(plan: BigPurchaseAnswer): string {
   return [
     plan.title,
     ...plan.cardBenefits.map((item) => `${item.title}：${item.detail}`),
-    "外部优惠：教育优惠、各家比价要联网查，下一版加上",
+    '外部优惠：想比各家价格、查教育优惠，可以问"在哪买最便宜"',
     ...plan.plan.map((step, i) => `${i + 1}. ${step}`),
   ].join("\n");
 }

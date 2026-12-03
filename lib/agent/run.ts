@@ -46,6 +46,8 @@ export interface AgentHooks {
 export interface AgentDeps {
   model?: LanguageModel; // 测试时换成假模型
   timeoutMs?: number;
+  // 思考档位，不填用模型默认（选型 1A）。评测脚本用它对比快慢和准不准（2026-12-03 起 AirPods 连续超时）
+  thinking?: "low" | "medium" | "high";
 }
 
 export interface AgentTokens {
@@ -157,6 +159,11 @@ export async function runAgent(
       prompt: question,
       tools,
       stopWhen: isStepCount(MAX_STEPS),
+      ...(deps.thinking && {
+        providerOptions: {
+          google: { thinkingConfig: { thinkingLevel: deps.thinking } },
+        },
+      }),
       onStepEnd: (step) => {
         const meta = (step.providerMetadata?.google ?? {}) as GoogleMeta;
         const searched = meta.groundingMetadata?.webSearchQueries?.length ?? 0;

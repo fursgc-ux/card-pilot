@@ -1,6 +1,8 @@
 // 跑 Agent 比价的评测：npm run eval:agent（默认每道题跑 2 次）
 //   npm run eval:agent -- --only G02 只跑一道题
 //   npm run eval:agent -- --runs 3
+//   npm run eval:agent -- --thinking low      调思考档位（low、medium、high），不写用模型默认
+//   npm run eval:agent -- --timeout 120       超时放宽到 120 秒（只用来看"到底要多久"，默认 60 秒）
 // 需要 .env.local 里的 GOOGLE_GENERATIVE_AI_API_KEY。题目在 evals/agent-cases.json。
 //
 // 网上的价格会变，没法事先写标准价格，所以这里评"过程"和"稳定性"，不评标准答案：
@@ -45,6 +47,26 @@ const runs = args.includes("--runs")
 const only = args.includes("--only")
   ? args[args.indexOf("--only") + 1]
   : undefined;
+
+const THINKING = ["low", "medium", "high"] as const;
+const thinkingArg = args.includes("--thinking")
+  ? args[args.indexOf("--thinking") + 1]
+  : undefined;
+if (
+  thinkingArg &&
+  !THINKING.includes(thinkingArg as (typeof THINKING)[number])
+) {
+  console.error(`--thinking 只能是 ${THINKING.join("、")}`);
+  process.exit(1);
+}
+const thinking = thinkingArg as (typeof THINKING)[number] | undefined;
+const timeoutSec = args.includes("--timeout")
+  ? Number(args[args.indexOf("--timeout") + 1])
+  : undefined;
+if (timeoutSec !== undefined && !(timeoutSec > 0 && timeoutSec <= 300)) {
+  console.error("--timeout 要写 1 到 300 之间的秒数");
+  process.exit(1);
+}
 
 const caseSchema = z.object({
   id: z.string().regex(/^G\d{2}$/),
@@ -92,7 +114,7 @@ const percentile = (sorted: number[], p: number) =>
 
 async function main() {
   console.log(
-    `模型 ${agentModelId()}，日期 ${DEMO_DATE}，${cases.length} 道题，每道跑 ${runs} 次\n`,
+    `模型 ${agentModelId()}，思考档位 ${thinking ?? "默认"}，超时 ${timeoutSec ?? 60} 秒，日期 ${DEMO_DATE}，${cases.length} 道题，每道跑 ${runs} 次\n`,
   );
   const records: RunRecord[] = [];
 
@@ -100,11 +122,19 @@ async function main() {
     for (let run = 1; run <= runs; run++) {
       const started = Date.now();
       let firstQuoteMs: number | null = null;
-      const result = await runAgent(c.input, ctx, {
-        onProgress: () => {
-          firstQuoteMs ??= Date.now() - started;
+      const result = await runAgent(
+        c.input,
+        ctx,
+        {
+          onProgress: () => {
+            firstQuoteMs ??= Date.now() - started;
+          },
         },
-      });
+        {
+          thinking,
+          ...(timeoutSec && { timeoutMs: timeoutSec * 1000 }),
+        },
+      );
       // 交给过工具的都算"查了"，不管有没有出处；有没有出处另外统计
       const rows = result.ok
         ? [...result.answer.rows, ...result.answer.unsourced]
@@ -125,7 +155,7 @@ async function main() {
 
       if (!result.ok) {
         console.log(
-          `${c.id} 第 ${run} 次  ✗ ${result.reason}（${result.ms} ms）：${result.error ?? ""}`,
+          `${c.id} 第 ${run} 次  ✗ ${result.reason}（${result.ms} ms，第一条进度 ${firstQuoteMs ?? "没有"} ms）：${result.error ?? ""}`,
         );
         continue;
       }
@@ -192,7 +222,13 @@ async function main() {
   writeFileSync(
     file,
     JSON.stringify(
-      { model: agentModelId(), date: DEMO_DATE, records },
+      {
+        model: agentModelId(),
+        thinking: thinking ?? "默认",
+        timeoutSec: timeoutSec ?? 60,
+        date: DEMO_DATE,
+        records,
+      },
       null,
       2,
     ),

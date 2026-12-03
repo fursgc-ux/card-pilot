@@ -12,7 +12,9 @@
     "recommend": "tsx scripts/recommend.ts",
     "eval": "tsx scripts/eval.ts",
     "try:agent": "tsx scripts/try-agent.ts",
-    "eval:agent": "tsx scripts/eval-agent.ts"
+    "eval:agent": "tsx scripts/eval-agent.ts",
+    "try:chat": "tsx scripts/try-chat.ts",
+    "probe:search": "tsx scripts/probe-search.ts"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.91",

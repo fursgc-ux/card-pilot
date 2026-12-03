@@ -1,0 +1,35 @@
+// 工具层（M3 第 6 步重构，PRD 7.0）：把现有能力包装成主 Agent 能调用的工具。
+// 每个工具：名字、说明、输入格式（zod）、run()。输入输出都是普通 JSON，
+// 以后套一层 MCP 外壳就能给别的 Agent 用（开发进度第 6 步可选项）。
+//
+// 工具层守三件事：
+// 1. 钱只由代码算：工具调规则引擎，交回格式化好的事实；
+// 2. 参数由代码校验：金额要在用户说过的话里、商户类别按常见商户表、活动 id 要在用户的清单里；
+// 3. 结果确定：同样的输入，得到同样的卡片和事实。
+
+import type { AgentAnswer } from "../agent/types";
+import type { FxTable } from "../fx";
+import type { Library } from "../recommend/engine";
+import type { UserState } from "../recommend/types";
+import type { Answer } from "../types";
+
+export interface ToolContext {
+  user: UserState;
+  library: Library;
+  fx: FxTable;
+  date: string;
+  // 本次对话里用户说过的所有话（拼在一起）。校验金额用：模型交来的金额必须在这里出现过（B27）
+  userText: string;
+}
+
+export interface ToolOutput {
+  // 交给模型看的事实：一行一条，数字都已由代码算好、格式化好。
+  // 也是核对模型回答的标准：回答里的数字必须能在这里找到
+  facts: string[];
+  // 代码校验做了什么（如"金额 600 不在用户说过的话里，当作没说"）：告诉模型，也记进日志
+  checks: string[];
+  // 页面上画的卡片（生成式界面）：工具一返回就显示，不等模型写完
+  card?: Answer | AgentAnswer | null;
+  // 规则类事实的出处（活动来源的网址或 App 内路径），回答里可以附上
+  sources?: { title: string; where: string }[];
+}

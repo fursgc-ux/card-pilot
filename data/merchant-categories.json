@@ -1,0 +1,57 @@
+[
+  { "name": "Coles", "aliases": ["Coles Express"], "category": "超市" },
+  {
+    "name": "Woolworths",
+    "aliases": ["Woolies", "沃尔沃斯"],
+    "category": "超市"
+  },
+  { "name": "Aldi", "aliases": ["奥乐齐"], "category": "超市" },
+  { "name": "IGA", "aliases": [], "category": "超市" },
+  {
+    "name": "Costco",
+    "aliases": ["Costco Wholesale", "开市客"],
+    "category": "超市"
+  },
+  { "name": "JB Hi-Fi", "aliases": ["JB HiFi", "JB"], "category": "电子产品" },
+  { "name": "Officeworks", "aliases": [], "category": "电子产品" },
+  { "name": "The Good Guys", "aliases": ["Good Guys"], "category": "电子产品" },
+  { "name": "Harvey Norman", "aliases": [], "category": "电子产品" },
+  {
+    "name": "Apple",
+    "aliases": ["Apple Store", "苹果官网", "苹果店"],
+    "category": "电子产品"
+  },
+  { "name": "Kmart", "aliases": [], "category": "购物" },
+  { "name": "Target", "aliases": [], "category": "购物" },
+  { "name": "Big W", "aliases": [], "category": "购物" },
+  { "name": "Myer", "aliases": [], "category": "购物" },
+  { "name": "David Jones", "aliases": ["DJs"], "category": "购物" },
+  { "name": "THE ICONIC", "aliases": ["Iconic"], "category": "购物" },
+  { "name": "Uniqlo", "aliases": ["优衣库"], "category": "购物" },
+  { "name": "Amazon", "aliases": ["Amazon AU", "亚马逊"], "category": "购物" },
+  {
+    "name": "McDonald's",
+    "aliases": ["McDonalds", "Macca's", "麦当劳"],
+    "category": "餐饮"
+  },
+  { "name": "KFC", "aliases": ["肯德基"], "category": "餐饮" },
+  { "name": "Guzman y Gomez", "aliases": ["GYG"], "category": "餐饮" },
+  { "name": "Grill'd", "aliases": ["Grilld"], "category": "餐饮" },
+  { "name": "Domino's", "aliases": ["Dominos", "达美乐"], "category": "餐饮" },
+  { "name": "Menulog", "aliases": [], "category": "餐饮" },
+  { "name": "DoorDash", "aliases": [], "category": "餐饮" },
+  { "name": "Myki", "aliases": ["PTV"], "category": "交通" },
+  { "name": "Opal", "aliases": [], "category": "交通" },
+  { "name": "DiDi", "aliases": ["滴滴"], "category": "交通" },
+  { "name": "Qantas", "aliases": ["澳航"], "category": "机票" },
+  { "name": "Jetstar", "aliases": ["捷星"], "category": "机票" },
+  { "name": "Virgin Australia", "aliases": ["维珍澳洲"], "category": "机票" },
+  {
+    "name": "国航",
+    "aliases": ["Air China", "中国国际航空"],
+    "category": "机票"
+  },
+  { "name": "Hoyts", "aliases": [], "category": "娱乐" },
+  { "name": "Village Cinemas", "aliases": [], "category": "娱乐" },
+  { "name": "Event Cinemas", "aliases": [], "category": "娱乐" }
+]
