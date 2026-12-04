@@ -90,6 +90,7 @@ async function runTurn(
     messages: prepared.messages,
     blocked: prepared.blocked,
     userText: prepared.userText,
+    userMessages: prepared.userMessages,
     latest: prepared.latest,
     base,
     options: { model, ...extra },
@@ -242,6 +243,19 @@ describe("核对模型的话", () => {
     assert.deepEqual(
       checkReply("在 Woolworths 用 Apple Pay，打开 app 看看", facts)
         .foreignWords,
+      [],
+    );
+  });
+
+  test('B46 额度评价：资料里没有"快用完""只剩"就算对不上；资料里有就可以说', () => {
+    assert.deepEqual(
+      checkReply("餐饮 5% 快用完了，只剩 ¥92.68", [
+        "这笔之后本期额度还剩 ¥92.68",
+      ]).judgments,
+      ["快用完", "只剩"],
+    );
+    assert.deepEqual(
+      checkReply("中行 3% 额度快用完了", ['"中行 3%"额度快用完了']).judgments,
       [],
     );
   });
@@ -435,6 +449,56 @@ describe("跑一轮对话（假模型）", () => {
       ["门店付", "网上付"],
     );
     assert.equal(textIn(message), "你是在门店付还是网上付？");
+  });
+
+  test("B54 问怎么买、模型只算了卡没比价：代码要求下一步调比价，回答在比价之后写", async () => {
+    const said = "给我妈想买个 coach 的包，怎么买比较合适";
+    const model = new MockLanguageModelV4({
+      doStream: [
+        callTool("recommend_card", {
+          merchant: "Coach",
+          category: "购物",
+          planned: true,
+        }),
+        callTool("compare_prices", { request: said }, "c2"),
+        say("网上几家都查过了，结果在上面。"),
+      ],
+    });
+    const { message } = await runTurn([userMsg(said)], model, {
+      compareOverride: async () => ({
+        facts: ["联网比价这次没查到价格（测试）"],
+        checks: [],
+        card: null,
+      }),
+    });
+    const calls = model.doStreamCalls;
+    // 第一步：必须调工具，只能调比价或算卡
+    assert.equal(calls[0].toolChoice?.type, "required");
+    assert.deepEqual(calls[0].tools?.map((t) => t.name).sort(), [
+      "compare_prices",
+      "recommend_card",
+    ]);
+    // 第一步只算了卡：第二步指定调比价
+    assert.deepEqual(calls[1].toolChoice, {
+      type: "tool",
+      toolName: "compare_prices",
+    });
+    // 比完价就不再管，模型自己写回答
+    assert.ok(!["required", "tool"].includes(calls[2].toolChoice?.type ?? ""));
+    assert.ok(message.parts.some((p) => p.type === "tool-compare_prices"));
+    assert.equal(textIn(message), "网上几家都查过了，结果在上面。");
+  });
+
+  test("B54 只问刷哪张卡：不强制调工具", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: [say("你在门店付还是网上付？")],
+    });
+    await runTurn([userMsg("想买 iPhone 17 Pro，用哪张卡")], model);
+    assert.ok(
+      !["required", "tool"].includes(
+        model.doStreamCalls[0].toolChoice?.type ?? "",
+      ),
+    );
   });
 
   test("联网比价先推进度（中间结果），再推最终结果", async () => {

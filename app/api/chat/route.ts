@@ -48,6 +48,7 @@ export async function POST(request: Request) {
       messages: prepared.messages,
       blocked: prepared.blocked,
       userText: prepared.userText,
+      userMessages: prepared.userMessages,
       latest: prepared.latest,
       base: {
         user: {

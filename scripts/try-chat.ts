@@ -165,6 +165,7 @@ async function main() {
         messages: prepared.messages,
         blocked: prepared.blocked,
         userText: prepared.userText,
+        userMessages: prepared.userMessages,
         latest: prepared.latest,
         base,
         options: offline ? { compareOverride: fakeCompare } : {},
@@ -199,6 +200,7 @@ async function main() {
             ? `对不上的数字 ${l.unknownNumbers.join("、")}`
             : "",
           l.foreignWords?.length ? `外文词 ${l.foreignWords.join("、")}` : "",
+          l.judgments?.length ? `没依据的评价 ${l.judgments.join("、")}` : "",
         ]
           .filter(Boolean)
           .join("；");

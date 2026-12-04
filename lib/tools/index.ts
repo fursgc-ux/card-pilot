@@ -12,11 +12,15 @@ export {
   COMPARE_PRICES_DESCRIPTION,
   comparePrices,
   comparePricesInput,
+  SKIPPED_COMPARE,
 } from "./compare-prices";
+export { shoppingAsked, whereToBuyAsked } from "./shopping";
 export {
+  prepareSpend,
   RECOMMEND_CARD_DESCRIPTION,
   recommendCard,
   recommendCardInput,
+  type RecommendCardInput,
 } from "./recommend-card";
 export type { ToolContext, ToolOutput } from "./types";
 

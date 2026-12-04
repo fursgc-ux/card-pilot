@@ -2,7 +2,7 @@
 //   npm run eval -- --split 验收   定版时才跑验收集，平时不看、不拿来调
 //   npm run eval -- --split 全部
 //   npm run eval -- --model        加跑第二层：真的调用大模型（需要 .env.local 里的 DEEPSEEK_API_KEY）
-//   npm run eval -- --answer       再加跑第三层：完整问答 + 模型当裁判（会多调两次模型）
+//   npm run eval -- --answer       再加跑第三层：完整问答 + 模型当裁判（会多调两次模型；裁判是 Gemini）
 //
 // 评测分三层：
 //   1. 推荐：把标准答案里的字段直接交给规则引擎，看推荐的卡对不对（不经过模型）
@@ -26,7 +26,7 @@ import type {
 import { ask, type AskResult } from "../lib/ask";
 import { checkNumbers } from "../lib/answer/check-numbers";
 import { answerText } from "../lib/answer/view";
-import { judge } from "../evals/judge";
+import { judge, judgeModelId } from "../evals/judge";
 import {
   resolveTense,
   toMoney,
@@ -63,6 +63,12 @@ if (withModel) {
   if (!process.env.DEEPSEEK_API_KEY) {
     console.error(
       "没找到 DEEPSEEK_API_KEY：请在 .env.local 里写上 DEEPSEEK_API_KEY=你的密钥",
+    );
+    process.exit(1);
+  }
+  if (withAnswer && !process.env.GOOGLE_GENERATIVE_AI_API_KEY) {
+    console.error(
+      "裁判换成了 Gemini（evals/judge.ts），--answer 还需要 .env.local 里的 GOOGLE_GENERATIVE_AI_API_KEY",
     );
     process.exit(1);
   }
@@ -520,7 +526,7 @@ async function main() {
     );
   } else {
     console.log(
-      `\n三、回答（完整问答，裁判也是 ${MODEL_ID}；回答原文供人抽查）`,
+      `\n三、回答（完整问答，裁判是 ${judgeModelId()}；回答原文供人抽查）`,
     );
     const three: AnswerLine[] = [];
     for (const c of cases) {

@@ -14,6 +14,8 @@ const entrySchema = z.object({
   name: z.string().min(1),
   aliases: z.array(z.string().min(1)).default([]),
   category: z.enum(MERCHANT_CATEGORIES),
+  // 只能在网上付、没有门店（网购、外卖平台）：算卡时直接按网上付，不用问用户（B53）
+  onlineOnly: z.boolean().default(false),
 });
 
 export type MerchantCategoryEntry = z.infer<typeof entrySchema>;

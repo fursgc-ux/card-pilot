@@ -7,10 +7,11 @@ import { buildFacts } from "../answer/facts";
 import { buildOpenPlan } from "../answer/open-plan";
 import { answerText, toDailyAnswer, toPlanAnswer } from "../answer/view";
 import { lookupCategory } from "../merchant-categories";
-import { CURRENCIES, minorPerMajor, type Money } from "../money";
+import { CURRENCIES, formatMoney, minorPerMajor, type Money } from "../money";
 import { recommend } from "../recommend/engine";
-import { MERCHANT_CATEGORIES } from "../recommend/types";
-import { amountsSaid, channelSaid } from "../understand/ground";
+import { MERCHANT_CATEGORIES, type SpendQuery } from "../recommend/types";
+import { amountsSaid, channelSaid, merchantSaid } from "../understand/ground";
+import { shoppingAsked } from "./shopping";
 import type { ToolContext, ToolOutput } from "./types";
 
 export const recommendCardInput = z.object({
@@ -29,7 +30,15 @@ export const recommendCardInput = z.object({
   channel: z
     .enum(["线下", "线上"])
     .optional()
-    .describe("在门店付写线下，网上付写线上；用户没说、也推断不出就不填"),
+    .describe(
+      "在门店付写线下，网上付写线上；只能在网上付的商户写线上；用户没说、也推断不出就不填",
+    ),
+  onlineOnly: z
+    .boolean()
+    .optional()
+    .describe(
+      "用户点名的这家商户只能在网上付、没有门店（交学费房租的缴费平台、网购平台、外卖平台）写 true；有门店的品牌、商场、电器店不写",
+    ),
   applePayAccepted: z
     .boolean()
     .optional()
@@ -45,6 +54,10 @@ export const recommendCardInput = z.object({
     .describe(
       "提前计划的、金额较大的消费（手机、电脑、学费、机票）写 true，出方案卡",
     ),
+  paid: z
+    .boolean()
+    .optional()
+    .describe('用户说的是已经付完的消费（"刚刚刷了""刚买了"）写 true'),
 });
 
 export type RecommendCardInput = z.infer<typeof recommendCardInput>;
@@ -54,10 +67,22 @@ export const RECOMMEND_CARD_DESCRIPTION =
 
 const sameNumber = (a: number, b: number) => Math.abs(a - b) < 1e-6;
 
-export function recommendCard(
+// 代码校验过的一笔消费：缺金额或渠道时 query 为 null（要先给方案、说清缺什么）
+export interface PreparedSpend {
+  checks: string[];
+  money: Money | null;
+  channel: "线下" | "线上" | undefined;
+  category: RecommendCardInput["category"];
+  currency: (typeof CURRENCIES)[number];
+  region: string;
+  query: SpendQuery | null;
+}
+
+// 校验模型交来的参数，整理成规则引擎要的一笔消费。评测脚本也用它拿到引擎的完整结果
+export function prepareSpend(
   input: RecommendCardInput,
   ctx: ToolContext,
-): ToolOutput {
+): PreparedSpend {
   const checks: string[] = [];
 
   // 校验一：金额必须是用户说过的数（B27：模型曾把提示词示例里的 A$600 当成用户的金额）
@@ -70,11 +95,23 @@ export function recommendCard(
     amount = null;
   }
 
-  // 校验二：在门店还是网上付，大额（planned）和没说金额的消费必须是用户说过的。
-  // B44：用户只问"iPhone 17 Pro 刷哪张卡"，模型自己填了"线上"，卡片上只剩网上付的选项。
-  // 日常小额消费（有金额、不是 planned）照提示词默认按门店付，回答里会说明
+  // 校验二：在门店还是网上付。
+  // - 只能在网上付的商户，直接按网上付，不再问用户（B53：Flywire 交房租，反过来问"门店付还是网上付"）。
+  //   商户表里有的以表为准；表里没有的，用户点名了这家、模型也说它只能网上付，才照用；
+  // - 其余大额（planned）和没说金额的消费，渠道必须是用户说过的。
+  //   B44：用户只问"iPhone 17 Pro 刷哪张卡"，模型自己填了"线上"，卡片上只剩网上付的选项；
+  // - 日常小额消费（有金额、不是 planned）没说在哪付，按门店付算（用户多半正站在收银台前），
+  //   告诉模型在回答里说一句。原来只写在提示词里，模型偶尔不填，就给了两个按钮、没给结论（B55）
+  const known = lookupCategory(input.merchant);
+  const onlineOnly = known
+    ? known.onlineOnly
+    : !!input.onlineOnly && merchantSaid(input.merchant, ctx.userText);
   let channel = input.channel;
-  if (
+  if (onlineOnly) {
+    if (channel !== "线上")
+      checks.push(`${input.merchant} 只能在网上付，按网上付算`);
+    channel = "线上";
+  } else if (
     channel &&
     (input.planned || amount === null) &&
     !channelSaid(ctx.userText)
@@ -83,10 +120,14 @@ export function recommendCard(
       `用户没说在门店还是网上付，"${channel}"当作没说，先给门店、网上两种方案`,
     );
     channel = undefined;
+  } else if (!channel && amount !== null && !input.planned) {
+    checks.push(
+      '用户没说在哪付，日常消费按门店付算，回答里说一句"按门店付算的"',
+    );
+    channel = "线下";
   }
 
   // 校验三：常见商户的类别以商户表为准
-  const known = lookupCategory(input.merchant);
   if (known && input.category && known.category !== input.category)
     checks.push(
       `${input.merchant} 按常见商户表算作"${known.category}"，不是"${input.category}"`,
@@ -99,11 +140,57 @@ export function recommendCard(
       ? null
       : { amount: Math.round(amount * minorPerMajor(currency)), currency };
   const region = input.region ?? "澳大利亚";
+  const query: SpendQuery | null =
+    money && channel
+      ? {
+          amount: money,
+          merchant: input.merchant,
+          category,
+          region,
+          channel,
+          // 用户没说时按渠道补默认：门店一般收 Apple Pay，网上一般不收（和 to-query.ts 一致）
+          applePayAccepted: input.applePayAccepted ?? channel === "线下",
+          date: ctx.date,
+        }
+      : null;
+  return { checks, money, channel, category, currency, region, query };
+}
 
-  // 缺金额或渠道：不猜，先给门店、网上分别的首选（B29），说清缺什么
-  if (!money || !channel) {
+export function recommendCard(
+  input: RecommendCardInput,
+  ctx: ToolContext,
+): ToolOutput {
+  const { checks, money, channel, category, currency, region, query } =
+    prepareSpend(input, ctx);
+
+  // 时态歧义（PRD F2，和旧流程 resolveTense 同一条规则）：用户说已经付了，
+  // 而且 10 分钟内有同币种、同金额的自动记账，就是那一笔，不再推荐刷哪张
+  const log = ctx.recentAutoLog;
+  if (
+    input.paid &&
+    log &&
+    log.minutesAgo <= 10 &&
+    money &&
+    money.currency === log.amount.currency &&
+    money.amount === log.amount.amount
+  ) {
+    const card = ctx.library.cards.find((c) => c.id === log.cardId);
+    return {
+      facts: [
+        `这笔 ${formatMoney(log.amount)} 已经自动记上了（${card?.name ?? "已记账的卡"}），返现进度在交易页能看到`,
+        "用户已经付过了：不要再推荐刷哪张卡，可以说下次付款前先问",
+      ],
+      checks,
+      card: null,
+    };
+  }
+
+  // 缺金额或渠道：不猜，先给门店、网上分别的首选（B29），说清缺什么。
+  // 购物咨询（问在哪买，B51）：价格由联网比价去查，不再问用户多少钱，方案卡和第 6b 步一样只列每种付法的首选
+  if (!query) {
+    const shopping = shoppingAsked(ctx);
     const missing = [
-      ...(money ? [] : ["这笔大概多少钱"]),
+      ...(money || shopping ? [] : ["这笔大概多少钱"]),
       ...(channel ? [] : ["在门店付还是网上付"]),
     ];
     const card = buildOpenPlan(
@@ -116,6 +203,7 @@ export function recommendCard(
         channel: channel ?? null,
         applePayAccepted: input.applePayAccepted ?? null,
         date: ctx.date,
+        agent: shopping,
       },
       missing,
       ctx.user,
@@ -123,7 +211,10 @@ export function recommendCard(
       ctx.fx,
     );
     return {
-      facts: [...answerText(card).split("\n"), `还缺：${missing.join("、")}`],
+      facts: [
+        ...answerText(card).split("\n"),
+        ...(missing.length ? [`还缺：${missing.join("、")}`] : []),
+      ],
       checks,
       card,
       // 缺渠道时页面直接给两个按钮，点一下就补上
@@ -131,21 +222,7 @@ export function recommendCard(
     };
   }
 
-  const rec = recommend(
-    {
-      amount: money,
-      merchant: input.merchant,
-      category,
-      region,
-      channel,
-      // 用户没说时按渠道补默认：门店一般收 Apple Pay，网上一般不收（和 to-query.ts 一致）
-      applePayAccepted: input.applePayAccepted ?? channel === "线下",
-      date: ctx.date,
-    },
-    ctx.user,
-    ctx.library,
-    ctx.fx,
-  );
+  const rec = recommend(query, ctx.user, ctx.library, ctx.fx);
   const card = input.planned
     ? toPlanAnswer(rec, ctx.library)
     : toDailyAnswer(rec, ctx.library);

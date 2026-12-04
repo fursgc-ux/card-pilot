@@ -1,7 +1,7 @@
 "use client";
 
 // 对话式助手（M3 第 6 步重构第 4 小步）：接 /api/chat 的主 Agent，用 AI SDK 页面端的 useChat。
-// 和旧的 Assistant（/api/ask + /api/agent）并行：先放在 /chat 试用，评测追平后再换掉首页。
+// 先放在 /chat 试用；评测追平旧版后（第 5 小步，2026-12-05）换上首页，旧的一问一答助手删掉。
 //
 // 一条助手消息由几"部分"组成，按顺序画：
 // - 工具结果 → 卡片：算卡（日常卡 / 方案卡）、联网比价（先显示进度，查完换成比价卡）；
@@ -53,7 +53,12 @@ function compareState(part: ToolPart): AgentState {
     : { status: "failed", progress: "", reply: COMPARE_FAILED };
 }
 
+const skipped = (part: ToolPart) =>
+  (part.output as ToolOutput | undefined)?.skipped === true;
+
 function ToolCard({ part, withAgent }: { part: ToolPart; withAgent: boolean }) {
+  // 代码校验后没执行的（用户没问在哪买却要比价，B47）不画
+  if (skipped(part)) return null;
   if (part.type === "tool-compare_prices")
     return <AgentCompareCard state={compareState(part)} />;
   if (part.type !== "tool-recommend_card") return null;
@@ -84,7 +89,9 @@ function AssistantMessage({
       Number(a.type === "tool-compare_prices") -
       Number(b.type === "tool-compare_prices"),
   );
-  const withAgent = tools.some((p) => p.type === "tool-compare_prices");
+  const withAgent = tools.some(
+    (p) => p.type === "tool-compare_prices" && !skipped(p),
+  );
   const text = message.parts
     .flatMap((p) => (p.type === "text" ? [p.text] : []))
     .join("")

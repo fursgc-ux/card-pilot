@@ -30,6 +30,18 @@ export function channelSaid(text: string): boolean {
   return CHANNEL_WORDS.test(text);
 }
 
+const squash = (text: string) => text.toLowerCase().replace(/[\s'’.-]/g, "");
+
+// 模型填的商户名是不是用户自己说出来的（B53）。不是的话，模型对这家商户的判断不能用：
+// 用户只问"iPhone 17 Pro 刷哪张"，模型自己补的"Apple 官网"不算用户点名
+export function merchantSaid(
+  merchant: string | undefined,
+  text: string,
+): boolean {
+  const name = squash(merchant ?? "");
+  return name.length >= 2 && squash(text).includes(name);
+}
+
 // 金额不在原话里就清空。目前不认中文数字（"五十八"），这种情况会去反问，宁可多问一句也不乱算
 export function groundAmount(
   understanding: Understanding,

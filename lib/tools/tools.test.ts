@@ -4,6 +4,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
+import { demoSearchModel } from "../chat/demo-model";
+import { shoppingAsked, whereToBuyAsked } from "./shopping";
 import {
   initialEnrolledCampaignIds,
   initialSelectedCardIds,
@@ -138,13 +140,122 @@ describe("算哪张卡最省（recommend_card）", () => {
     assert.equal(coles.card?.kind, "daily");
   });
 
-  test("不知道门店还是网上付：不猜，两种都列首选", () => {
+  test("B53 用户点名的商户只能网上付：大额也直接按网上付算，不再问门店还是网上", () => {
+    const said = "这周要通过 Flywire 交 6000 刀房租";
+    const flywire = {
+      merchant: "Flywire",
+      amount: 6000,
+      category: "留学租房" as const,
+      planned: true,
+      onlineOnly: true,
+    };
+    // 模型没填渠道：代码按网上付算，告诉模型一声
+    const noChannel = recommendCard(flywire, ctx(said));
+    assert.deepEqual(noChannel.checks, ["Flywire 只能在网上付，按网上付算"]);
+    assert.equal(noChannel.card?.kind, "big_purchase");
+    assert.equal(noChannel.quickReplies, undefined);
+    assert.ok(!noChannel.facts.some((f) => f.startsWith("还缺")));
+    // 模型填了线上：照用，不再被 B44 的检查清掉
+    const online = recommendCard({ ...flywire, channel: "线上" }, ctx(said));
+    assert.deepEqual(online.checks, []);
+    assert.deepEqual(online.facts, noChannel.facts);
+  });
+
+  test("B53 商户表里标了只能网上付的（Amazon）：模型没说也按网上付", () => {
     const out = recommendCard(
-      { merchant: "Kmart", amount: 15 },
-      ctx("去 Kmart 买个衣架，15 澳"),
+      { merchant: "Amazon", amount: 900, category: "购物", planned: true },
+      ctx("Amazon 上买个 900 刀的显示器刷哪张"),
     );
-    assert.equal(out.card?.kind, "big_purchase");
-    assert.equal(out.facts.at(-1), "还缺：在门店付还是网上付");
+    assert.deepEqual(out.checks, ["Amazon 只能在网上付，按网上付算"]);
+    assert.equal(out.quickReplies, undefined);
+  });
+
+  test("B53 只能网上付的判断有边界：商户不是用户说的、或表里写着有门店，都不算，还是先问", () => {
+    // 用户没点名商户，模型自己补了一家网店
+    const invented = recommendCard(
+      {
+        merchant: "Temu",
+        category: "购物",
+        planned: true,
+        channel: "线上",
+        onlineOnly: true,
+      },
+      ctx("想买个扫地机器人刷哪张"),
+    );
+    assert.deepEqual(invented.quickReplies, ["门店付", "网上付"]);
+    // Apple 有门店：商户表为准，模型说只能网上付也不算（B44 照旧）
+    const apple = recommendCard(
+      {
+        merchant: "Apple",
+        category: "电子产品",
+        planned: true,
+        channel: "线上",
+        onlineOnly: true,
+      },
+      ctx("在 Apple 买 iPhone 17 Pro 刷哪张"),
+    );
+    assert.deepEqual(apple.quickReplies, ["门店付", "网上付"]);
+  });
+
+  test("PRD F2 已经付了、10 分钟内有同一笔自动记账：说已经记上了，不再推荐", () => {
+    const log = {
+      cardId: "ccb-study-visa-platinum",
+      amount: { amount: 5800, currency: "AUD" as const },
+      minutesAgo: 3,
+    };
+    const paid = recommendCard(
+      { merchant: "Coles", amount: 58, channel: "线下", paid: true },
+      { ...ctx("刚刚在 Coles 刷了 58"), recentAutoLog: log },
+    );
+    assert.equal(paid.card, null);
+    assert.match(
+      paid.facts[0],
+      /^这笔 A\$58\.00 已经自动记上了（畅享留学白金卡）/,
+    );
+    // 金额对不上（或者不是已经付了）：照常推荐
+    const other = recommendCard(
+      { merchant: "Coles", amount: 60, channel: "线下", paid: true },
+      { ...ctx("刚刚在 Coles 刷了 60"), recentAutoLog: log },
+    );
+    assert.equal(other.card?.kind, "daily");
+  });
+
+  test("B51 购物咨询：价格交给联网比价去查，方案卡不再问多少钱", () => {
+    const said = "给我妈想买个 coach 的包，怎么买比较合适";
+    const out = recommendCard(
+      { merchant: "Coach", category: "购物", planned: true },
+      { ...ctx(said), userMessages: [said] },
+    );
+    assert.ok(out.facts.includes("还缺：在门店付还是网上付"));
+    assert.ok(!out.facts.some((f) => f.includes("多少钱")));
+    assert.ok(out.facts.some((f) => f.includes("各家价格我去网上查")));
+  });
+
+  test("B55 日常小额没说在哪付：模型没填也按门店付算，直接给结论，提醒模型说一句", () => {
+    const out = recommendCard(
+      { merchant: "Coles", amount: 120, category: "超市" },
+      ctx("建行 5% 这个月还剩多少\n那这周在 Coles 买 120 刀用它够吗"),
+    );
+    assert.deepEqual(out.checks, [
+      '用户没说在哪付，日常消费按门店付算，回答里说一句"按门店付算的"',
+    ]);
+    assert.equal(out.card?.kind, "daily");
+    assert.equal(out.quickReplies, undefined);
+  });
+
+  test("大额、或者没说金额：不知道门店还是网上付就不猜，两种都列首选", () => {
+    const planned = recommendCard(
+      { merchant: "Harvey Norman", amount: 1500, planned: true },
+      ctx("想在 Harvey Norman 买个电视，1500"),
+    );
+    assert.equal(planned.card?.kind, "big_purchase");
+    assert.equal(planned.facts.at(-1), "还缺：在门店付还是网上付");
+    const noAmount = recommendCard(
+      { merchant: "Kmart" },
+      ctx("去 Kmart 刷哪张"),
+    );
+    assert.equal(noAmount.card?.kind, "big_purchase");
+    assert.deepEqual(noAmount.quickReplies, ["门店付", "网上付"]);
   });
 });
 
@@ -245,6 +356,78 @@ describe("联网比价（compare_prices，子 Agent 用假模型）", () => {
       "网页搜完了，正在整理各家价格…",
       "查到 JB Hi-Fi A$285，正在算哪张卡最省…",
     ]);
+  });
+
+  test("B47 用户没问在哪买：不联网比价；接着上一句购物咨询问新商品照样比", () => {
+    const asked = (...said: string[]) =>
+      shoppingAsked({ ...ctx(said.join("\n")), userMessages: said });
+    assert.equal(asked("想买 iPhone 17 Pro，大概 1999 澳，用哪张卡"), false);
+    assert.equal(
+      asked("想买 iPhone 17 Pro，大概 1999 澳", "去 Officeworks 店里买"),
+      false,
+    );
+    assert.equal(asked("想买 AirPods Pro 3，在哪买最便宜"), true);
+    assert.equal(asked("给我妈买个 coach 的包，怎么买比较合适"), true);
+    assert.equal(
+      asked("想买 AirPods Pro 3，在哪买最便宜", "那 Coach 的 Tabby 26 包呢"),
+      true,
+    );
+    assert.equal(
+      asked("Switch 2 哪里买便宜", "算了，先说 Woolworths 45 刀刷哪张"),
+      false,
+    );
+  });
+
+  test("B54 明确问去哪买、怎么买才强制比价：只看最新一句，问活动、买单、点按钮都不算", () => {
+    const asked = (...said: string[]) =>
+      whereToBuyAsked({ ...ctx(said.join("\n")), userMessages: said });
+    assert.equal(asked("给我妈想买个 coach 的包，怎么买比较合适"), true);
+    assert.equal(asked("想买 iPad Air，在哪里买最划算"), true);
+    assert.equal(asked("Switch 2 哪里便宜"), true);
+    assert.equal(asked("拍立得哪家卖得便宜"), true);
+    assert.equal(asked("这个型号在哪能买到"), true);
+    assert.equal(asked("想买 iPhone 17 Pro，用哪张卡"), false);
+    assert.equal(asked("哪家银行的卡划算"), false);
+    assert.equal(asked("中行 3% 这个优惠还剩多少"), false);
+    assert.equal(asked("中行 6% 在哪报名，报了是不是更便宜"), false);
+    assert.equal(asked("这顿饭怎么买单最划算"), false);
+    assert.equal(asked("想买 AirPods Pro 3，在哪买最便宜", "网上付"), false);
+  });
+
+  test("B47 没问在哪买就调比价：不联网，交回 skipped", async () => {
+    const out = await comparePrices(
+      { request: "iPhone 17 Pro" },
+      {
+        ...ctx("想买 iPhone 17 Pro，用哪张卡"),
+        userMessages: ["想买 iPhone 17 Pro，用哪张卡"],
+      },
+      undefined,
+      {
+        model: new MockLanguageModelV4({
+          doStream: async () => {
+            throw new Error("不该联网");
+          },
+        }),
+      },
+    );
+    assert.equal(out.skipped, true);
+    assert.equal(out.card, null);
+  });
+
+  test("演示用的假搜索：三家演示商店都对得上出处，走真实的解析、算卡", async () => {
+    const out = await comparePrices(
+      { request: "Coach Tabby 26 包在哪买最便宜" },
+      ctx("Coach Tabby 26 包在哪买最便宜"),
+      undefined,
+      { model: demoSearchModel({ fast: true }) },
+    );
+    const card = out.card as { rows: { merchant: string; product: string }[] };
+    assert.deepEqual(card.rows.map((r) => r.merchant).sort(), [
+      "Demo Shop A",
+      "Demo Shop B",
+      "Demo Shop C",
+    ]);
+    assert.match(card.rows[0].product, /（演示）Coach Tabby 26/);
   });
 
   test("商家不在常见商户表里：按主 Agent 传来的类别算", async () => {

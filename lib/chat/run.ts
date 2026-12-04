@@ -33,6 +33,7 @@ export type Prepared =
       latest: string;
       blocked: Sensitive | null; // 最新这条是否触发红线
       userText: string; // 本次会话里用户说过的所有话（拦下的不算），用来核对金额和数字
+      userMessages: string[]; // 同上，一句一条
     }
   | { ok: false; error: string };
 
@@ -87,7 +88,14 @@ export function prepareMessages(input: UIMessage[]): Prepared {
       said.push(text);
       return { ...m, parts: [{ type: "text", text }] };
     });
-  return { ok: true, messages, latest, blocked, userText: said.join("\n") };
+  return {
+    ok: true,
+    messages,
+    latest,
+    blocked,
+    userText: said.join("\n"),
+    userMessages: said,
+  };
 }
 
 export interface ChatTurn {
@@ -95,6 +103,7 @@ export interface ChatTurn {
   messages: UIMessage[]; // 已经过 prepareMessages 整理
   blocked: Sensitive | null;
   userText: string;
+  userMessages?: string[];
   latest: string;
   base: Omit<ToolContext, "userText">;
   options?: AssistantOptions & { timeoutMs?: number };
@@ -159,7 +168,11 @@ export function chatStream(turn: ChatTurn): ReadableStream<UIMessageChunk> {
         return;
       }
 
-      const ctx: ToolContext = { ...turn.base, userText: turn.userText };
+      const ctx: ToolContext = {
+        ...turn.base,
+        userText: turn.userText,
+        userMessages: turn.userMessages,
+      };
       const { agent, records, model, grounds } = createAssistant(
         ctx,
         turn.options,
@@ -257,6 +270,7 @@ export function chatStream(turn: ChatTurn): ReadableStream<UIMessageChunk> {
         rewrittenTo: done?.draft,
         usedFallback: done?.usedFallback,
         unknownNumbers: done?.problems.unknownNumbers,
+        judgments: done?.problems.judgments,
         foreignWords: done?.problems.foreignWords,
         ms: Date.now() - started,
         tokens,

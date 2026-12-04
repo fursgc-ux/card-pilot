@@ -13,6 +13,8 @@ import type { Library } from "../recommend/engine";
 import type { UserState } from "../recommend/types";
 import type { Answer } from "../types";
 
+import type { RecentAutoLog } from "../understand/to-query";
+
 export interface ToolContext {
   user: UserState;
   library: Library;
@@ -20,6 +22,10 @@ export interface ToolContext {
   date: string;
   // 本次对话里用户说过的所有话（拼在一起）。校验金额用：模型交来的金额必须在这里出现过（B27）
   userText: string;
+  // 本次会话里用户说过的每句话（按顺序，拦下的不算）；要分清"最新一句"和"上一句"时用（B47）
+  userMessages?: string[];
+  // 最近一笔自动记账（PRD F2 时态歧义；M4 接上交易数据后才有真数据，现在只有评测会传）
+  recentAutoLog?: RecentAutoLog;
 }
 
 export interface ToolOutput {
@@ -34,4 +40,6 @@ export interface ToolOutput {
   sources?: { title: string; where: string }[];
   // 代码给的快捷按钮（如缺"门店还是网上"时给"门店付 / 网上付"），不靠模型想起来调 quick_replies
   quickReplies?: string[];
+  // 代码校验后没有执行（如用户没问在哪买却要比价，B47）：页面不画这一部分
+  skipped?: boolean;
 }

@@ -2,6 +2,8 @@
 // 1. 数字核对（第 4 步起一直在用）：话里的数字必须出自本轮工具交回的事实、用户说过的话、卡和活动清单或例句；
 // 2. 外文词核对（B37）：DeepSeek 偶尔会混进别的语言的词（S4 的德语 "beide"）。
 //    小写的外文单词，资料里没有、也不在常用词表里，就算对不上。大写开头的多是商户名、卡名，不查，免得误伤。
+// 3. 额度评价核对（B46）："快用完了""只剩"这类对额度的评价，资料里有同样的说法才能说。
+//    D03：本期还剩 ¥92.68（上限 ¥100）也说"快用完了"；数字核对管不到这类话，提示词也没管住。
 // 没过：把对不上的地方告诉模型，让它照资料改写一次（项目主人 2026-12-03 选的方案）；还不过才换成代码写的兜底的话。
 
 import { generateText, type LanguageModel } from "ai";
@@ -19,7 +21,12 @@ const WORD = /[A-Za-z][A-Za-z'-]*/g;
 export interface Problems {
   unknownNumbers: string[];
   foreignWords: string[];
+  judgments?: string[]; // 资料里没有依据的额度评价
 }
+
+// 对额度多少的评价。代码在额度真的快用完、已用完时会写进事实（answer/view.ts），模型照抄才行
+const JUDGMENT =
+  /快用完|快用光|很快(?:就会)?用完|快到上限|快封顶|快没了|用得差不多|所剩不多|额度不多|只剩/g;
 
 export function checkReply(text: string, sources: string[]): Problems {
   const numbers = checkNumbers(text, sources);
@@ -31,11 +38,20 @@ export function checkReply(text: string, sources: string[]): Problems {
       !COMMON_WORDS.has(w) &&
       !known.includes(w),
   );
-  return { unknownNumbers: numbers.unknown, foreignWords };
+  const judgments = [
+    ...new Set(
+      (text.match(JUDGMENT) ?? []).filter(
+        (phrase) => !sources.some((s) => s.includes(phrase)),
+      ),
+    ),
+  ];
+  return { unknownNumbers: numbers.unknown, foreignWords, judgments };
 }
 
 const passed = (p: Problems) =>
-  p.unknownNumbers.length === 0 && p.foreignWords.length === 0;
+  p.unknownNumbers.length === 0 &&
+  p.foreignWords.length === 0 &&
+  !p.judgments?.length;
 
 // 代码写的兜底：有卡片就让用户看卡片；没卡片的结果（进度、规则）直接列几条事实；什么工具都没调就介绍能做什么
 export function fallbackText(records: ToolRecord[]): string {
@@ -54,6 +70,9 @@ function describeProblems(p: Problems): string {
       ? `这些数字在资料里找不到：${p.unknownNumbers.join("、")}`
       : "",
     p.foreignWords.length ? `混进了外文词：${p.foreignWords.join("、")}` : "",
+    p.judgments?.length
+      ? `这些对额度的评价资料里没有依据：${p.judgments.join("、")}（额度只照资料说"还剩多少"）`
+      : "",
   ]
     .filter(Boolean)
     .join("；");

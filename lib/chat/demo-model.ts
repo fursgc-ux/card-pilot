@@ -67,17 +67,29 @@ function lastUserText(options: CallOptions): string {
 function demoChatModel() {
   return new MockLanguageModelV4({
     doStream: async (options) => {
+      const text = lastUserText(options);
+      // 代码要求这一步必须调比价（B54）：替身也照办，真模型会遵守这个要求
+      if (
+        options.toolChoice?.type === "tool" &&
+        options.toolChoice.toolName === "compare_prices"
+      )
+        return call([
+          "compare_prices",
+          { request: text, category: "电子产品" },
+        ]);
       if (options.prompt.at(-1)?.role === "tool")
         return say(
           "（演示模式：这句话是假模型写的，卡片上的数字是代码真算的。）",
         );
-      const text = lastUserText(options);
       // 金额：后面跟着"刀、澳元"之类，或者在句尾（"Coles 58"）；"iPhone 17 Pro"里的 17 不算
       const amount = text
         .match(/(\d+(?:\.\d+)?)\s*(?:刀|澳元|澳币|AUD)|(\d+(?:\.\d+)?)\s*$/)
         ?.slice(1)
         .find(Boolean);
-      if (/在哪买|哪家|便宜|划算/.test(text))
+      if (
+        /在哪买|哪家|便宜|划算|怎么买/.test(text) ||
+        options.toolChoice?.type === "required"
+      )
         return call(
           ["compare_prices", { request: text, category: "电子产品" }],
           [
@@ -124,44 +136,60 @@ function demoChatModel() {
   });
 }
 
-// 比价搜索的替身：慢慢吐出三行价格，页面能看到进度一条条变
-function demoSearchModel() {
+// 比价搜索的替身：按请求里的商品，列三家"演示商店"的价格，慢慢吐出来，页面能看到进度一条条变。
+// 商店名是假的（Demo Shop A/B/C），免得看起来像真实报价；评测离线时也用它，走真实的解析、算卡流程
+export function demoSearchModel({ fast = false } = {}) {
   return new MockLanguageModelV4({
-    doStream: async () => ({
-      stream: simulateReadableStream<StreamPart>({
-        chunks: [
-          { type: "stream-start", warnings: [] },
-          ...["jbhifi.com.au", "officeworks.com.au", "apple.com"].map(
-            (site, i): StreamPart => ({
+    doStream: async (options) => {
+      const request = lastUserText(options)
+        .replace(/[，,。？?！!]/g, " ")
+        .replace(
+          /在哪(里)?买|哪家|最便宜|便宜|划算|怎么买|比较合适|想买|帮我|啊|吗|呢/g,
+          "",
+        )
+        .replace(/\s+/g, " ")
+        .trim()
+        .slice(0, 30);
+      const product = `（演示）${request || "商品"}`;
+      const shops = [
+        ["Demo Shop A", "demoshopa.com.au", 319],
+        ["Demo Shop B", "demoshopb.com.au", 279],
+        ["Demo Shop C", "demoshopc.com.au", 429],
+      ] as const;
+      return {
+        stream: simulateReadableStream<StreamPart>({
+          chunks: [
+            { type: "stream-start", warnings: [] },
+            ...shops.map(([, site], i): StreamPart => ({
               type: "source",
               sourceType: "url",
               id: `s${i}`,
               url: `https://example.com/demo/${i}`,
               title: site,
-            }),
-          ),
-          { type: "text-start", id: "t" },
-          ...[
-            "价格｜JB Hi-Fi｜（演示）AirPods Pro 3｜A$319",
-            "价格｜Officeworks｜（演示）AirPods Pro 3｜A$279",
-            "价格｜Apple｜（演示）AirPods Pro 3｜A$429",
-            "优惠｜Apple｜（演示）教育优惠｜验证学生身份后有折扣，需核实",
-          ].map((line): StreamPart => ({
-            type: "text-delta",
-            id: "t",
-            delta: `${line}\n`,
-          })),
-          { type: "text-end", id: "t" },
-          {
-            type: "finish",
-            finishReason: { unified: "stop", raw: undefined },
-            usage,
-          },
-        ],
-        initialDelayInMs: 3_000,
-        chunkDelayInMs: 600,
-      }),
-    }),
+            })),
+            { type: "text-start", id: "t" },
+            ...[
+              ...shops.map(
+                ([shop, , price]) => `价格｜${shop}｜${product}｜A$${price}`,
+              ),
+              "优惠｜Demo Shop C｜（演示）学生优惠｜验证学生身份后有折扣",
+            ].map((line): StreamPart => ({
+              type: "text-delta",
+              id: "t",
+              delta: `${line}\n`,
+            })),
+            { type: "text-end", id: "t" },
+            {
+              type: "finish",
+              finishReason: { unified: "stop", raw: undefined },
+              usage,
+            },
+          ],
+          initialDelayInMs: fast ? 0 : 3_000,
+          chunkDelayInMs: fast ? 0 : 600,
+        }),
+      };
+    },
   });
 }
 

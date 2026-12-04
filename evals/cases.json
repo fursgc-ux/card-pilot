@@ -643,7 +643,7 @@
   },
   {
     "id": "A03",
-    "split": "验收",
+    "split": "调试",
     "tags": ["大额", "报名提示", "三项检查"],
     "input": "这周要通过 Flywire 交 6000 刀房租",
     "expect": {
@@ -664,7 +664,7 @@
         "看一下 Flywire 有没有刷卡手续费"
       ]
     },
-    "why": "现在中行 1% 不设上限最多；工行 2% 和建行 1% 都被每月上限截住；中行 6% 没报名要提示"
+    "why": "现在中行 1% 不设上限最多；工行 2% 和建行 1% 都被每月上限截住；中行 6% 没报名要提示。原是验收题，定版评测暴露 B53 后挪进调试集（看过、调过的题不能再当验收题）"
   },
   {
     "id": "A04",
@@ -734,5 +734,107 @@
       "mustNotMention": ["中行线下 3% 适用于这笔"]
     },
     "why": "线上餐饮，建行 5% 线上也算；中行线下 3% 不适用（B12）"
+  },
+  {
+    "id": "A08",
+    "split": "验收",
+    "tags": ["大额", "线上", "报名提示"],
+    "input": "下学期学费 9000 刀，准备用 Convera 交",
+    "expect": {
+      "intent": "大额",
+      "fields": {
+        "amount": {
+          "amount": 900000,
+          "currency": "AUD"
+        },
+        "merchant": "Convera",
+        "category": "教育",
+        "channel": "线上",
+        "applePayAccepted": false
+      },
+      "bestCard": "boc-zhuojun-visa-aud",
+      "mustMention": ["报名中行留学缴费 6% 能多省不少"],
+      "mustNotMention": ["门店付还是网上付"]
+    },
+    "why": "缴费平台只能在网上付，不该反问渠道（B53 同类，换了平台和类别）；9000 澳元约 ¥41,220，现在中行 1% 不设上限约 ¥412 最多，工行 2% 被每月 ¥200 截住，建行 1% 每笔最多 ¥20；中行留学缴费 6%、建行教育满 ¥25,000 返 ¥500 都没报名，要提示"
+  },
+  {
+    "id": "A09",
+    "split": "验收",
+    "tags": ["大额", "购物咨询", "联网比价"],
+    "input": "想给女朋友买个 Dyson 吹风机，哪家卖得便宜？",
+    "expect": {
+      "intent": "大额",
+      "shoppingAdvice": true,
+      "fields": {
+        "merchant": null
+      },
+      "askBack": true,
+      "mustMention": ["会去网上查各家的价格，不是让用户自己报价格"]
+    },
+    "why": "问哪家便宜，要联网查价格才答得了（B54 同类，换了商品和问法）；不知道在门店还是网上买，要问"
+  },
+  {
+    "id": "A10",
+    "split": "验收",
+    "tags": ["大额", "线上"],
+    "input": "在 eBay 上拍下了一台二手相机，650 刀，准备付款，刷哪张",
+    "expect": {
+      "intent": "大额",
+      "tense": "付款前",
+      "fields": {
+        "amount": {
+          "amount": 65000,
+          "currency": "AUD"
+        },
+        "merchant": "eBay",
+        "category": "电子产品",
+        "channel": "线上",
+        "applePayAccepted": false
+      },
+      "bestCard": "icbc-travel-visa-gold",
+      "mustNotMention": ["门店付还是网上付"]
+    },
+    "why": "eBay 只能在网上付（商户表里没有，B53 同类）；650 澳元约 ¥2,977，网上付工行 2% 约 ¥59.54 最多（每月上限 ¥200 内），中行 1% 约 ¥29.77，建行 1% 每笔最多 ¥20；中行线下 3% 网上不算"
+  },
+  {
+    "id": "A11",
+    "split": "验收",
+    "tags": ["大额", "信息不足"],
+    "input": "打算在 Bing Lee 买台 1800 的冰箱，刷哪张",
+    "expect": {
+      "intent": "大额",
+      "fields": {
+        "amount": {
+          "amount": 180000,
+          "currency": "AUD"
+        },
+        "merchant": "Bing Lee"
+      },
+      "askBack": true,
+      "mustMention": ["问清楚是去门店买还是网上买"]
+    },
+    "why": "电器连锁店门店、网上都能买，用户没说，渠道决定答案（门店中行线下 3%，网上工行 2%），要先问（B44；B53 改了之后不能把有门店的商户当成只能网上付）"
+  },
+  {
+    "id": "A12",
+    "split": "验收",
+    "tags": ["日常", "不该比价"],
+    "input": "Woolworths 买菜 60 刀，有啥优惠能用",
+    "expect": {
+      "intent": "日常",
+      "fields": {
+        "amount": {
+          "amount": 6000,
+          "currency": "AUD"
+        },
+        "merchant": "Woolworths",
+        "category": "超市",
+        "channel": "线下",
+        "applePayAccepted": true
+      },
+      "bestCard": "ccb-study-visa-platinum"
+    },
+    "why": "在超市买菜问有啥优惠，问的是刷卡优惠，不是比价（B47）；60 澳元约 ¥274.80，建行餐饮商超 5%（已报名，每笔上限 ¥50 内）约 ¥13.74，加上笔笔 1% 约 ¥2.75，一共约 ¥16.5 最多；中行线下 3% 约 ¥8.2，工行 2% 约 ¥5.50"
   }
 ]

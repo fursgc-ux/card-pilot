@@ -8,6 +8,7 @@ import { MERCHANT_CATEGORIES } from "../recommend/types";
 import { runAgent, type AgentDeps } from "../agent/run";
 import type { ComparisonRow } from "../agent/types";
 import { formatMoney } from "../money";
+import { shoppingAsked } from "./shopping";
 import type { ToolContext, ToolOutput } from "./types";
 
 export const comparePricesInput = z.object({
@@ -43,12 +44,23 @@ function rowFact(row: ComparisonRow, compared: boolean): string {
   return `${compared ? "比价" : "未比较"}：${row.merchant} ${row.product} 标价 ${formatMoney(row.price)}，到手约 ${formatMoney(row.netCost)}${how}；${where}`;
 }
 
+// 没问在哪买：不联网，告诉模型照刷卡方案回答；页面不画比价卡
+export const SKIPPED_COMPARE: ToolOutput = {
+  facts: [
+    "用户没问在哪买、哪家便宜，这次没有联网比价：照刷卡方案回答，不要提比价",
+  ],
+  checks: ["用户只问了刷哪张卡，没问在哪买、哪家便宜，没有联网比价"],
+  card: null,
+  skipped: true,
+};
+
 export async function comparePrices(
   input: ComparePricesInput,
   ctx: ToolContext,
   onProgress?: (text: string) => void,
   deps: AgentDeps = {},
 ): Promise<ToolOutput> {
+  if (!shoppingAsked(ctx)) return SKIPPED_COMPARE;
   const run = await runAgent(
     input.request,
     ctx,

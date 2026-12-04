@@ -22,6 +22,9 @@ import {
   comparePricesInput,
   recommendCard,
   recommendCardInput,
+  shoppingAsked,
+  SKIPPED_COMPARE,
+  whereToBuyAsked,
   type ToolContext,
   type ToolOutput,
 } from "../tools";
@@ -112,6 +115,11 @@ export function createAssistant(
       execute: async function* (
         input,
       ): AsyncGenerator<ToolOutput | ToolProgress, void> {
+        // 用户没问在哪买：不联网，也不先推"正在查"的进度（B47）
+        if (!shoppingAsked(ctx)) {
+          yield record("compare_prices", input, SKIPPED_COMPARE);
+          return;
+        }
         if (options.compareOverride) {
           const output = await options.compareOverride(input.request);
           yield record("compare_prices", input, output);
@@ -166,12 +174,30 @@ export function createAssistant(
   };
 
   const model = options.model ?? chatModel();
+  const mustCompare = whereToBuyAsked(ctx);
   const agent = new ToolLoopAgent({
     model,
     instructions: assistantInstructions(ctx),
     tools,
     stopWhen: isStepCount(MAX_STEPS),
     providerOptions: FAST_OPTIONS,
+    // B54：用户明确问去哪买、怎么买，模型有时不比价，反过来问"要不要帮你比价"。
+    // 每一步开始前由代码检查：还没比价，就要求这一步必须调工具——
+    // 第一步只能调比价或算卡（两个可以一起调，方案卡照样马上出来）；第一步只算了卡，第二步指定调比价。
+    // 回答是看完比价结果才写的，不会出现"嘴上问要不要比、页面却在比"
+    prepareStep: ({ stepNumber, steps }) => {
+      if (!mustCompare) return undefined;
+      const compared = steps.some((step) =>
+        step.toolCalls.some((call) => call.toolName === "compare_prices"),
+      );
+      if (compared) return undefined;
+      return stepNumber === 0
+        ? {
+            toolChoice: "required",
+            activeTools: ["compare_prices", "recommend_card"],
+          }
+        : { toolChoice: { type: "tool", toolName: "compare_prices" } };
+    },
     // 默认会把整个错误对象打到控制台，里面带着发给模型的完整对话（用户原话）。
     // 换成只记错误类型和一句说明，线上日志里不出现用户说的话
     onError: ({ error }) => {

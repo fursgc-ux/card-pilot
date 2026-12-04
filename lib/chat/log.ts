@@ -30,6 +30,7 @@ export interface TurnLog {
   rewrittenTo?: string; // 改写稿
   usedFallback?: boolean;
   unknownNumbers?: string[];
+  judgments?: string[]; // 资料里没有依据的额度评价（B46）
   foreignWords?: string[];
   ms?: number;
   tokens?: { input: number; output: number };
