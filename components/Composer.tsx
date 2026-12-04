@@ -1,5 +1,6 @@
 "use client";
 
+import type { Ref } from "react";
 import VoiceButton from "./VoiceButton";
 
 interface Props {
@@ -9,6 +10,7 @@ interface Props {
   thinking: boolean;
   listening: boolean;
   onListeningChange: (listening: boolean) => void;
+  inputRef?: Ref<HTMLInputElement>; // 外面要让输入框获得焦点时用（常去商户）
 }
 
 // 胶囊形输入框：文字输入 + 语音按钮 + 圆形发送按钮
@@ -19,6 +21,7 @@ export default function Composer({
   thinking,
   listening,
   onListeningChange,
+  inputRef,
 }: Props) {
   const canSend = value.trim().length > 0 && !thinking;
 
@@ -31,6 +34,7 @@ export default function Composer({
       className="flex h-14 items-center gap-1 rounded-full border border-slate-200/70 bg-white pl-5 pr-2 shadow-[0_10px_30px_-12px_rgba(15,23,42,0.18)]"
     >
       <input
+        ref={inputRef}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         placeholder={listening ? "正在听，说完会自动停止…" : "说说在哪消费、多少钱，或想买什么"}

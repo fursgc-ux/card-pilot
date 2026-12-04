@@ -68,7 +68,7 @@ describe("算哪张卡最省（recommend_card）", () => {
   test("B27 金额不在用户的话里：当作没说，先给门店、网上的首选，说清还缺金额", () => {
     const out = recommendCard(
       { merchant: "Officeworks", amount: 600, channel: "线下" },
-      ctx("在 Officeworks 刷哪张"),
+      ctx("在 Officeworks 门店刷哪张"),
     );
     assert.deepEqual(out.checks, ["金额 600 不在用户说过的话里，当作没说"]);
     assert.equal(out.card?.kind, "big_purchase");
@@ -83,7 +83,7 @@ describe("算哪张卡最省（recommend_card）", () => {
         channel: "线下",
         planned: true,
       },
-      ctx("想在 Harvey Norman 买个电视，1.5k 左右"),
+      ctx("想去 Harvey Norman 门店买个电视，1.5k 左右"),
     );
     assert.deepEqual(out.checks, []);
     assert.equal(out.card?.kind, "big_purchase");
@@ -97,6 +97,45 @@ describe("算哪张卡最省（recommend_card）", () => {
     assert.deepEqual(out.checks, [
       'JB Hi-Fi 按常见商户表算作"电子产品"，不是"购物"',
     ]);
+  });
+
+  test("B44 大额、没说在哪付：模型自己填的渠道当作没说，两种都列首选，再给两个按钮", () => {
+    const out = recommendCard(
+      {
+        merchant: "Apple",
+        category: "电子产品",
+        planned: true,
+        channel: "线上",
+      },
+      ctx("iPhone 17 Pro 刷哪张卡"),
+    );
+    assert.deepEqual(out.checks, [
+      '用户没说在门店还是网上付，"线上"当作没说，先给门店、网上两种方案',
+    ]);
+    assert.ok(out.facts.some((f) => f.startsWith("门店付首选")));
+    assert.ok(out.facts.some((f) => f.startsWith("网上付首选")));
+    assert.deepEqual(out.quickReplies, ["门店付", "网上付"]);
+  });
+
+  test("B44 用户说了网上买：照用；日常小额有金额，按门店付的默认照用", () => {
+    const online = recommendCard(
+      {
+        merchant: "Apple",
+        category: "电子产品",
+        planned: true,
+        channel: "线上",
+      },
+      ctx("iPhone 17 Pro 刷哪张卡\n网上付"),
+    );
+    assert.deepEqual(online.checks, []);
+    assert.ok(!online.facts.some((f) => f.startsWith("门店付首选")));
+    assert.equal(online.quickReplies, undefined);
+    const coles = recommendCard(
+      { merchant: "Coles", amount: 58, channel: "线下" },
+      ctx("Coles 58"),
+    );
+    assert.deepEqual(coles.checks, []);
+    assert.equal(coles.card?.kind, "daily");
   });
 
   test("不知道门店还是网上付：不猜，两种都列首选", () => {

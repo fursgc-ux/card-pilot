@@ -276,6 +276,19 @@ describe("核对模型的话", () => {
       ]),
       "你在门店还是网上付？",
     );
+    // B45：写了话又给了按钮，回答就算完了；模型后面又把话重复一遍，不要
+    assert.equal(
+      pickText([
+        { text: "", calledData: true },
+        {
+          text: "门店付用中行 Apple Pay；网上付用工行。你在哪买？",
+          calledData: false,
+          calledChips: true,
+        },
+        { text: "门店付就用中行，网上付就刷工行。", calledData: false },
+      ]),
+      "门店付用中行 Apple Pay；网上付用工行。你在哪买？",
+    );
   });
 });
 

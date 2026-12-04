@@ -32,6 +32,12 @@ export async function POST(request: Request) {
   if (!prepared.ok)
     return Response.json({ error: prepared.error }, { status: 400 });
 
+  // 演示模式：本机开发时 CHAT_MOCK=1 用假模型（lib/chat/demo-model.ts），线上永远不用
+  const demo =
+    process.env.CHAT_MOCK === "1" && process.env.NODE_ENV !== "production"
+      ? (await import("@/lib/chat/demo-model")).demoOptions()
+      : undefined;
+
   const conversationId =
     typeof body?.id === "string" && body.id.length <= 64 ? body.id : "unknown";
   const date = appToday();
@@ -53,6 +59,7 @@ export async function POST(request: Request) {
         fx: await fxFor(date),
         date,
       },
+      options: demo,
     }),
   });
 }

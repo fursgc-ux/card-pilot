@@ -111,12 +111,20 @@ const DATA_TOOLS = new Set([
   "compare_prices",
 ]);
 
+export interface StepText {
+  text: string;
+  calledData: boolean; // 这一步调了算钱、查数据的工具
+  calledChips?: boolean; // 这一步调了 quick_replies（给按钮）
+}
+
 // 挑出给用户看的话：拿到结果之后写的各步连起来（S2：比价没查到的说明和"点上面选渠道"分在两步，都要）。
+// 写了话又给了按钮的那一步，回答就算写完了，后面再写的不要（B45：给完按钮又把前面的话重复了一遍）。
 // 都没有的话（比如问句和工具写在同一步、下一步没写字），退回最后一段写了字的那一步
-export function pickText(
-  steps: { text: string; calledData: boolean }[],
-): string {
-  const after = steps
+export function pickText(steps: StepText[]): string {
+  const done = steps.findIndex(
+    (s) => !s.calledData && s.calledChips && s.text.trim(),
+  );
+  const after = (done >= 0 ? steps.slice(0, done + 1) : steps)
     .filter((s) => !s.calledData && s.text.trim())
     .map((s) => s.text.trim());
   if (after.length) return after.join("\n");
@@ -158,9 +166,7 @@ export function chatStream(turn: ChatTurn): ReadableStream<UIMessageChunk> {
       );
       const tokens = { input: 0, output: 0 };
       // 每一步模型写的字，以及这一步有没有调算钱、查数据的工具
-      const steps: { text: string; calledData: boolean }[] = [
-        { text: "", calledData: false },
-      ];
+      const steps: StepText[] = [{ text: "", calledData: false }];
       let raw = "";
       let final: FinalText | null = null;
       let error: string | undefined;
@@ -214,6 +220,11 @@ export function chatStream(turn: ChatTurn): ReadableStream<UIMessageChunk> {
             DATA_TOOLS.has(chunk.toolName)
           )
             step.calledData = true;
+          if (
+            chunk.type === "tool-input-available" &&
+            chunk.toolName === "quick_replies"
+          )
+            step.calledChips = true;
           if (
             chunk.type === "text-start" ||
             chunk.type === "text-delta" ||

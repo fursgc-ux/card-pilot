@@ -64,6 +64,11 @@ function forModel(output: ToolOutput) {
     output?.card
       ? "（页面已把这个结果画成卡片给用户看了）"
       : "（这个结果没有卡片，用户只看得到你写的话）",
+    ...(Array.isArray(output?.quickReplies) && output.quickReplies.length
+      ? [
+          `（页面已经给了按钮：${output.quickReplies.join(" / ")}，不用再调 quick_replies 给同样的选项）`,
+        ]
+      : []),
   ];
   return { type: "text" as const, value: lines.join("\n") };
 }
@@ -154,7 +159,8 @@ export function createAssistant(
       execute: async ({ options: choices }) => ({ options: choices }),
       toModelOutput: () => ({
         type: "text" as const,
-        value: "快捷选项已经显示给用户",
+        value:
+          "快捷选项已经显示给用户。前面已经回答过的话，就直接结束，不要再重复一遍。",
       }),
     }),
   };

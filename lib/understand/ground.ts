@@ -22,6 +22,14 @@ export function amountsSaid(text: string): number[] {
   return values;
 }
 
+// 用户有没有说在哪付：门店（线下）还是网上（线上）。大额、没说金额的消费，模型不能替用户定（B44）
+const CHANNEL_WORDS =
+  /网上|线上|官网|网店|网购|网页|外卖|下单|快递|门店|店里|店内|线下|实体店|商场|专柜|柜台|现场|\b(app|online)\b/i;
+
+export function channelSaid(text: string): boolean {
+  return CHANNEL_WORDS.test(text);
+}
+
 // 金额不在原话里就清空。目前不认中文数字（"五十八"），这种情况会去反问，宁可多问一句也不乱算
 export function groundAmount(
   understanding: Understanding,

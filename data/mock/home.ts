@@ -15,6 +15,17 @@ export const examplePrompts: { text: string; intent: Intent }[] = [
   { text: "我想买 iPhone 17 256G，怎么买最优惠？", intent: "big_purchase" },
 ];
 
+// 对话页（/chat）的常去商户：点一下填进输入框，接着打金额。
+// 现在是固定几家，M4 接上交易记录后按用户常去的排
+export const frequentMerchants = [
+  "Coles",
+  "Woolworths",
+  "Myki",
+  "JB Hi-Fi",
+  "Kmart",
+  "Officeworks",
+];
+
 export const mockDailyAnswer: DailyAnswer = {
   kind: "daily",
   merchant: "Coles",

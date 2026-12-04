@@ -32,4 +32,6 @@ export interface ToolOutput {
   card?: Answer | AgentAnswer | null;
   // 规则类事实的出处（活动来源的网址或 App 内路径），回答里可以附上
   sources?: { title: string; where: string }[];
+  // 代码给的快捷按钮（如缺"门店还是网上"时给"门店付 / 网上付"），不靠模型想起来调 quick_replies
+  quickReplies?: string[];
 }
