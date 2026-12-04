@@ -2,12 +2,12 @@
 //   npm run eval:agent -- --only G02 只跑一道题
 //   npm run eval:agent -- --runs 3
 //   npm run eval:agent -- --thinking low      调思考档位（low、medium、high），不写用模型默认
-//   npm run eval:agent -- --timeout 120       超时放宽到 120 秒（只用来看"到底要多久"，默认 60 秒）
+//   npm run eval:agent -- --timeout 200       改总超时（秒），默认和产品一样 150 秒
 // 需要 .env.local 里的 GOOGLE_GENERATIVE_AI_API_KEY。题目在 evals/agent-cases.json。
 //
 // 网上的价格会变，没法事先写标准价格，所以这里评"过程"和"稳定性"，不评标准答案：
-//   每次看五点：不报错、真的搜了、用了工具、点名的商家都查了、不超过 3 家
-//   另外统计：用没用上模型写的解释（没过数字核对、或开头说的那家不是卡片第一名，就换模板）、每行有没有找到商家自己的网页出处、
+//   每次看五点：不报错、真的搜了、解析出价格、点名的商家都查了、不超过 3 家
+//   另外统计（B42 后改成"Gemini 只搜索列价格 → 代码解析算卡"两步）：格式没对上被丢掉几行、每行有没有找到商家自己的网页出处、
 //   同一道题跑几次同一家的价格是否一致、第一家价格多久出来、整段多久、多少钱
 // 完整记录存 data/private/eval-runs/agent-时间.json（不提交）；终端只打汇总。
 
@@ -20,6 +20,7 @@ import {
 import {
   estimateAgentCostUsd,
   agentModelId,
+  AGENT_TIMEOUT_MS,
   MAX_MERCHANTS,
 } from "../lib/agent/model";
 import { runAgent, type AgentRun } from "../lib/agent/run";
@@ -102,7 +103,7 @@ interface RunRecord {
   checks: {
     noError: boolean;
     searched: boolean;
-    usedTool: boolean;
+    parsed: boolean;
     namedAll: boolean;
     withinLimit: boolean;
   };
@@ -114,7 +115,7 @@ const percentile = (sorted: number[], p: number) =>
 
 async function main() {
   console.log(
-    `模型 ${agentModelId()}，思考档位 ${thinking ?? "默认"}，超时 ${timeoutSec ?? 60} 秒，日期 ${DEMO_DATE}，${cases.length} 道题，每道跑 ${runs} 次\n`,
+    `模型 ${agentModelId()}，思考档位 ${thinking ?? "默认"}，超时 ${timeoutSec ?? AGENT_TIMEOUT_MS / 1000} 秒，日期 ${DEMO_DATE}，${cases.length} 道题，每道跑 ${runs} 次\n`,
   );
   const records: RunRecord[] = [];
 
@@ -126,8 +127,9 @@ async function main() {
         c.input,
         ctx,
         {
-          onProgress: () => {
-            firstQuoteMs ??= Date.now() - started;
+          onProgress: (text) => {
+            // 只算"查到某家价格"这种进度；"还在搜""网页搜完了"不算
+            if (text.startsWith("查到")) firstQuoteMs ??= Date.now() - started;
           },
         },
         {
@@ -145,7 +147,7 @@ async function main() {
         searched:
           result.ok &&
           (result.searchQueries.length > 0 || result.answer.sources.length > 0),
-        usedTool: rows.length > 0,
+        parsed: rows.length > 0,
         namedAll: c.mustMerchants.every((m) => keys.has(merchantKey(m))),
         withinLimit:
           result.ok &&
@@ -166,7 +168,7 @@ async function main() {
         )
         .join("、");
       console.log(
-        `${c.id} 第 ${run} 次  搜了 ${mark(checks.searched)}  用了工具 ${mark(checks.usedTool)}  点名的都查了 ${mark(checks.namedAll)}  不超过 ${MAX_MERCHANTS} 家 ${mark(checks.withinLimit)}  用了模型的解释 ${mark(!result.answer.usedTemplate)}  ${result.ms} ms（第一家 ${firstQuoteMs ?? "-"} ms）\n      ${prices || "没有查到价格"}`,
+        `${c.id} 第 ${run} 次  搜了 ${mark(checks.searched)}  解析出价格 ${mark(checks.parsed)}  点名的都查了 ${mark(checks.namedAll)}  不超过 ${MAX_MERCHANTS} 家 ${mark(checks.withinLimit)}  ${result.ms} ms（第一家 ${firstQuoteMs ?? "-"} ms）\n      ${prices || "没有查到价格"}${result.skippedLines.length ? `\n      格式没对上、丢掉的行：${result.skippedLines.join(" / ")}` : ""}`,
       );
     }
   }
@@ -193,7 +195,7 @@ async function main() {
     for (const [m, set] of byMerchant)
       if (set.size > 1) unstable.push(`${c.id} ${m}：${[...set].join(" / ")}`);
   }
-  const over40 = ok.filter((r) => r.ms > 40_000).length;
+  const over90 = ok.filter((r) => r.ms > 90_000).length;
 
   const tokensIn = ok.reduce((s, r) => s + r.tokens.input, 0);
   const tokensOut = ok.reduce((s, r) => s + r.tokens.output, 0);
@@ -201,7 +203,7 @@ async function main() {
 
   console.log(`\n五点全过：${passed.length} / ${records.length}`);
   console.log(
-    `用了模型写的解释：${ok.filter((r) => !r.answer.usedTemplate).length} / ${ok.length}（其余没过核对、或开头说的那家和卡片第一名对不上，换成了代码写的模板，数字仍然正确）`,
+    `格式没对上、丢掉的行：共 ${ok.reduce((n, r) => n + r.skippedLines.length, 0)} 行（Gemini 没照"价格｜商家｜商品｜标价"写的行）`,
   );
   console.log(
     `找到商家自己的网页出处：${allRows.filter((r) => r.sources.length).length} / ${allRows.length} 行`,
@@ -210,7 +212,7 @@ async function main() {
     `有出处的价格一致性：${unstable.length ? `有 ${unstable.length} 处不一致——${unstable.join("；")}` : "同一家几次查到的价格都一样"}`,
   );
   console.log(
-    `耗时：整段 P50 ${percentile(times, 0.5)} ms、P90 ${percentile(times, 0.9)} ms，超过 40 秒的 ${over40} / ${ok.length} 次（次数少时 P90 就是最慢那一次，看个大概）；第一家价格出来 P50 ${percentile(firsts, 0.5)} ms、P90 ${percentile(firsts, 0.9)} ms`,
+    `耗时：整段 P50 ${percentile(times, 0.5)} ms、P90 ${percentile(times, 0.9)} ms，超过 90 秒的 ${over90} / ${ok.length} 次（次数少时 P90 就是最慢那一次，看个大概）；第一家价格出来 P50 ${percentile(firsts, 0.5)} ms、P90 ${percentile(firsts, 0.9)} ms`,
   );
   console.log(
     `花费：平均每题输入 ${Math.round(tokensIn / (ok.length || 1))}、输出 ${Math.round(tokensOut / (ok.length || 1))} token，约 US$${(estimateAgentCostUsd(tokensIn, tokensOut) / (ok.length || 1)).toFixed(4)}（粗算）；共搜索 ${searches} 次，在每月免费额度内不另收费`,
@@ -225,7 +227,7 @@ async function main() {
       {
         model: agentModelId(),
         thinking: thinking ?? "默认",
-        timeoutSec: timeoutSec ?? 60,
+        timeoutSec: timeoutSec ?? AGENT_TIMEOUT_MS / 1000,
         date: DEMO_DATE,
         records,
       },

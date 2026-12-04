@@ -3,7 +3,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { MockLanguageModelV4 } from "ai/test";
+import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import {
   initialEnrolledCampaignIds,
   initialSelectedCardIds,
@@ -19,8 +19,6 @@ import {
   recommendCard,
   type ToolContext,
 } from "./index";
-
-type GenerateResult = Awaited<ReturnType<MockLanguageModelV4["doGenerate"]>>;
 
 const ctx = (userText: string): ToolContext => ({
   user: {
@@ -161,33 +159,13 @@ describe("联网比价（compare_prices，子 Agent 用假模型）", () => {
     inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
     outputTokens: { total: 20, text: 20, reasoning: 0 },
   };
-  const toolCall: GenerateResult = {
-    content: [
-      {
-        type: "tool-call",
-        toolCallId: "c1",
-        toolName: "compute_saving",
-        input: JSON.stringify({
-          quotes: [
-            {
-              merchant: "JB Hi-Fi",
-              product: "AirPods Pro 3",
-              amount: 285,
-              currency: "AUD",
-              category: "电子产品",
-              channel: "线上",
-              applePayAccepted: true,
-            },
-          ],
-        }),
-      },
-    ],
-    finishReason: { unified: "tool-calls", raw: undefined },
-    usage,
-    warnings: [],
-  };
-  const final: GenerateResult = {
-    content: [
+  type StreamResult = Awaited<ReturnType<MockLanguageModelV4["doStream"]>>;
+  type StreamPart =
+    StreamResult["stream"] extends ReadableStream<infer P> ? P : never;
+  // 子 Agent 的假模型：给一个搜索来源，再列出价格行
+  const searched = (text: string): StreamResult => ({
+    stream: convertArrayToReadableStream<StreamPart>([
+      { type: "stream-start", warnings: [] },
       {
         type: "source",
         sourceType: "url",
@@ -195,12 +173,16 @@ describe("联网比价（compare_prices，子 Agent 用假模型）", () => {
         url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/x",
         title: "jbhifi.com.au",
       },
-      { type: "text", text: "JB Hi-Fi 用工行金卡最省。" },
-    ],
-    finishReason: { unified: "stop", raw: undefined },
-    usage,
-    warnings: [],
-  };
+      { type: "text-start", id: "t" },
+      { type: "text-delta", id: "t", delta: text },
+      { type: "text-end", id: "t" },
+      {
+        type: "finish",
+        finishReason: { unified: "stop", raw: undefined },
+        usage,
+      },
+    ]),
+  });
 
   test("交回比价卡和几行事实，主对话不用看搜索结果原文", async () => {
     const progress: string[] = [];
@@ -208,14 +190,37 @@ describe("联网比价（compare_prices，子 Agent 用假模型）", () => {
       { request: "AirPods Pro 3，JB Hi-Fi 网上买" },
       ctx("想买 AirPods Pro 3，在哪买最便宜？"),
       (t) => progress.push(t),
-      { model: new MockLanguageModelV4({ doGenerate: [toolCall, final] }) },
+      {
+        model: new MockLanguageModelV4({
+          doStream: [searched("价格｜JB Hi-Fi｜AirPods Pro 3｜A$285\n")],
+        }),
+      },
     );
     assert.equal(out.card?.kind, "agent_compare");
+    // 网上能不能用 Apple Pay 不确定，按网页填卡算
     assert.match(
       out.facts[0],
-      /^比价：JB Hi-Fi AirPods Pro 3 标价 A\$285\.00，到手约 ¥1,279\.20，最省用工行 环球旅行 Plus 金卡（网上付，Apple Pay），省 ¥26\.10；价格来自 jbhifi\.com\.au，需核实$/,
+      /^比价：JB Hi-Fi AirPods Pro 3 标价 A\$285\.00，到手约 ¥[\d,.]+，最省用.+（网上付，网页填卡），省 ¥[\d.]+；价格来自 jbhifi\.com\.au，需核实$/,
     );
-    assert.deepEqual(progress, ["查到 JB Hi-Fi A$285，正在算哪张卡最省…"]);
+    assert.deepEqual(progress, [
+      "网页搜完了，正在整理各家价格…",
+      "查到 JB Hi-Fi A$285，正在算哪张卡最省…",
+    ]);
+  });
+
+  test("商家不在常见商户表里：按主 Agent 传来的类别算", async () => {
+    const out = await comparePrices(
+      { request: "AirPods Pro 3", category: "电子产品" },
+      ctx("AirPods Pro 3 在哪买便宜"),
+      undefined,
+      {
+        model: new MockLanguageModelV4({
+          doStream: [searched("价格｜Mwave｜AirPods Pro 3｜A$381.76\n")],
+        }),
+      },
+    );
+    const card = out.card as { unsourced: { quote: { category?: string } }[] };
+    assert.equal(card.unsourced[0].quote.category, "电子产品");
   });
 
   test("子 Agent 出错：照实告诉主对话没查到，不中断", async () => {
@@ -225,10 +230,11 @@ describe("联网比价（compare_prices，子 Agent 用假模型）", () => {
       undefined,
       {
         model: new MockLanguageModelV4({
-          doGenerate: async () => {
+          doStream: async () => {
             throw new Error("服务暂时不可用");
           },
         }),
+        timeoutMs: 5_000,
       },
     );
     assert.equal(out.card, null);

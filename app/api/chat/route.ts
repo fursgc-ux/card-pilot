@@ -16,7 +16,8 @@ import { appToday } from "@/lib/dates";
 import { fxFor } from "@/lib/fx-cache";
 import { merchantNotes } from "@/lib/merchants";
 
-export const maxDuration = 90;
+// Vercel 免费版（Hobby）一次请求最多 300 秒；比价最多 150 秒，主 Agent 前后几步留足余量
+export const maxDuration = 300;
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {

@@ -13,11 +13,12 @@ export function agentModel() {
   return google(agentModelId());
 }
 
-// 思考档位用模型默认（选型 1A）：low 档快一倍，但技术验证时查错过一次价格
-// 超过就放弃，页面保留方案卡。第 6a 步评测 45 秒时 2 / 8 超时：咨询类不赶时间，
-// 晚一点出结果比什么都没有好，放宽到 60 秒；"P90 ≤ 30 秒"是另外的目标，靠少跑几轮来达到
-export const AGENT_TIMEOUT_MS = 60_000;
-export const MAX_STEPS = 8; // 一次比价最多几轮"模型 → 工具"，防止绕圈
+// 思考档位用模型默认（选型 1A）：low 档快一倍，但技术验证时查错过一次价格。
+// 比价不是结账前的快速询问，项目主人定了"让它查完再给结果"（B42）：总共最多等 150 秒；
+// 另外连续 60 秒一个字都没有（思考、搜索、正文都没有）就算卡住，不干等。
+// 只搜索、默认档位的对照：6 次 29 到 89 秒全部查完，中间最长停顿 26 秒
+export const AGENT_TIMEOUT_MS = 150_000;
+export const SILENCE_MS = 60_000;
 export const MAX_MERCHANTS = 3; // 用户点名的商家一定查，另外最多再比 2 家
 
 // 价格（每百万 token，美元），用来估算成本：按 Google 云公布的 Gemini 3.8 Flash 推广价

@@ -1,10 +1,10 @@
-// Agent 比价（第 6a 步）。运行：npm test
-// 不调真模型：用 AI SDK 的假模型，按顺序吐出"调用工具""写结论"，检查我们这边的整理和把关。
+// Agent 比价（第 6a 步；B42 后改成"Gemini 只搜索列价格 → 代码解析算卡"两步）。运行：npm test
+// 不调真模型：用 AI SDK 的假模型吐出搜索来源和列好的行，检查我们这边的解析、整理和把关。
 // 真模型的效果用 npm run eval:agent 在本机跑。
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { MockLanguageModelV4 } from "ai/test";
+import { convertArrayToReadableStream, MockLanguageModelV4 } from "ai/test";
 import {
   initialEnrolledCampaignIds,
   initialSelectedCardIds,
@@ -14,15 +14,11 @@ import { fallbackFx } from "../fx";
 import { formatMoney } from "../money";
 import { merchantNotes } from "../merchants";
 import { buildAgentAnswer, plainText, type AgentLog } from "./build";
+import { parsePrice, parseSearchText } from "./parse";
 import { priceQuote, quoteForModel } from "./quote";
 import { runAgent } from "./run";
 import { sitesFor, siteOf } from "./sources";
 import type { PriceQuote } from "./types";
-
-// 假模型一次回复的格式（从 AI SDK 的类型里取，不直接依赖 @ai-sdk/provider）
-type LanguageModelV4GenerateResult = Awaited<
-  ReturnType<MockLanguageModelV4["doGenerate"]>
->;
 
 const library = { cards, campaigns, merchantNotes };
 const ctx = {
@@ -49,51 +45,6 @@ const usage = {
   inputTokens: { total: 100, noCache: 100, cacheRead: 0, cacheWrite: 0 },
   outputTokens: { total: 20, text: 20, reasoning: 0 },
 };
-const callTool = (
-  name: string,
-  input: object,
-  id = "c1",
-): LanguageModelV4GenerateResult => ({
-  content: [
-    {
-      type: "tool-call",
-      toolCallId: id,
-      toolName: name,
-      input: JSON.stringify(input),
-    },
-  ],
-  finishReason: { unified: "tool-calls", raw: undefined },
-  usage,
-  warnings: [],
-});
-const finalText = (
-  text: string,
-  site = "jbhifi.com.au",
-): LanguageModelV4GenerateResult => ({
-  content: [
-    {
-      type: "source",
-      sourceType: "url",
-      id: "s1",
-      url: "https://vertexaisearch.cloud.google.com/grounding-api-redirect/abc",
-      title: site,
-    },
-    { type: "text", text },
-  ],
-  finishReason: { unified: "stop", raw: undefined },
-  usage,
-  warnings: [],
-});
-const airpodsCall = {
-  merchant: "JB Hi-Fi",
-  product: "AirPods Pro 3",
-  amount: 285,
-  currency: "AUD",
-  category: "电子产品",
-  channel: "线上",
-  applePayAccepted: true,
-};
-
 describe("一家报价怎么算", () => {
   test("AirPods 285 澳元：和技术验证时一样，工行金卡 Apple Pay 省 ¥26.10", () => {
     const r = priceQuote(airpods, ctx);
@@ -315,21 +266,105 @@ describe("整理成比价卡", () => {
   });
 });
 
+// 假模型的流式回复：先给搜索来源，再一段一段吐出列好的行
+type StreamResult = Awaited<ReturnType<MockLanguageModelV4["doStream"]>>;
+type StreamPart =
+  StreamResult["stream"] extends ReadableStream<infer P> ? P : never;
+const searched = (
+  lines: string[],
+  sites = ["jbhifi.com.au"],
+): StreamResult => ({
+  stream: convertArrayToReadableStream<StreamPart>([
+    { type: "stream-start", warnings: [] },
+    ...sites.map((site, i): StreamPart => ({
+      type: "source",
+      sourceType: "url",
+      id: `s${i}`,
+      url: `https://vertexaisearch.cloud.google.com/grounding-api-redirect/${i}`,
+      title: site,
+    })),
+    { type: "text-start", id: "t" },
+    ...lines.map((line): StreamPart => ({
+      type: "text-delta",
+      id: "t",
+      delta: `${line}\n`,
+    })),
+    { type: "text-end", id: "t" },
+    {
+      type: "finish",
+      finishReason: { unified: "stop", raw: undefined },
+      usage,
+    },
+  ]),
+});
+
+describe("解析 Gemini 列出来的行", () => {
+  test("价格、优惠两种行；币种按写的，只写 $ 按澳元；同一家以第一次为准", () => {
+    const parsed = parseSearchText(
+      [
+        "价格｜JB Hi-Fi｜AirPods Pro 3｜A$319",
+        "- 价格 | Officeworks | Apple AirPods Pro 3 | 279.00 澳元",
+        "价格｜JB Hi-Fi｜AirPods Pro 3｜A$429",
+        "价格｜Amazon US｜AirPods Pro 3｜US$249",
+        "优惠｜Apple｜Apple 教育优惠｜验证学生身份后约 9 折",
+        "下面是我查到的结果：",
+      ].join("\n"),
+    );
+    assert.deepEqual(
+      parsed.quotes.map((q) => `${q.merchant} ${formatMoney(q.price)}`),
+      ["JB Hi-Fi A$319.00", "Officeworks A$279.00", "Amazon US US$249.00"],
+    );
+    assert.equal(parsed.deals.length, 1);
+    assert.deepEqual(parsed.skipped, ["下面是我查到的结果："]);
+  });
+
+  test("类别：在常见商户表里按表，不在就用主 Agent 传来的；付款按网上、网页填卡算", () => {
+    const parsed = parseSearchText(
+      "价格｜JB Hi-Fi｜AirPods Pro 3｜A$319\n价格｜Mwave｜AirPods Pro 3｜A$381.76",
+      "购物",
+    );
+    assert.equal(parsed.quotes[0].category, "电子产品");
+    assert.equal(parsed.quotes[1].category, "购物");
+    assert.equal(parsed.quotes[1].price.amount, 38176);
+    assert.ok(
+      parsed.quotes.every((q) => q.channel === "线上" && !q.applePayAccepted),
+    );
+  });
+
+  test("超过 3 家的丢掉并记下；价格写不出数字的整行丢掉", () => {
+    const parsed = parseSearchText(
+      [
+        "价格｜A｜x｜A$1",
+        "价格｜B｜x｜A$2",
+        "价格｜C｜x｜A$3",
+        "价格｜D｜x｜A$4",
+        "价格｜E｜x｜价格见官网",
+      ].join("\n"),
+    );
+    assert.equal(parsed.quotes.length, 3);
+    assert.deepEqual(parsed.extraMerchants, ["D"]);
+    assert.deepEqual(parsed.skipped, ["价格｜E｜x｜价格见官网"]);
+  });
+
+  test("币种识别", () => {
+    assert.deepEqual(parsePrice("A$1,849"), {
+      amount: 184900,
+      currency: "AUD",
+    });
+    assert.deepEqual(parsePrice("850 AUD"), { amount: 85000, currency: "AUD" });
+    assert.deepEqual(parsePrice("NZ$99.5"), { amount: 9950, currency: "NZD" });
+    assert.equal(parsePrice("查不到"), null);
+  });
+});
+
 describe("Agent 跑一轮（假模型）", () => {
-  test("查到价格调工具、发进度提示、整理出比价卡", async () => {
+  test("搜完按行解析、发进度提示、算卡、整理出比价卡", async () => {
     const model = new MockLanguageModelV4({
-      doGenerate: [
-        callTool("compute_saving", {
-          quotes: [airpodsCall],
-          deals: [
-            {
-              merchant: "JB Hi-Fi",
-              title: "JB Hi-Fi 以旧换新",
-              detail: "旧款 AirPods 可折抵换礼品卡",
-            },
-          ],
-        }),
-        finalText("JB Hi-Fi 用工行金卡 Apple Pay 最省，到手约 ¥1,279.20。"),
+      doStream: [
+        searched([
+          "价格｜JB Hi-Fi｜AirPods Pro 3｜A$285",
+          "优惠｜JB Hi-Fi｜JB Hi-Fi 以旧换新｜旧款 AirPods 可折抵换礼品卡",
+        ]),
       ],
     });
     const progress: string[] = [];
@@ -340,46 +375,41 @@ describe("Agent 跑一轮（假模型）", () => {
       { model },
     );
     assert.ok(run.ok);
-    assert.deepEqual(progress, ["查到 JB Hi-Fi A$285，正在算哪张卡最省…"]);
+    assert.deepEqual(progress, [
+      "网页搜完了，正在整理各家价格…",
+      "查到 JB Hi-Fi A$285，正在算哪张卡最省…",
+    ]);
     assert.equal(run.answer.rows.length, 1);
     assert.deepEqual(run.answer.rows[0].sources, ["jbhifi.com.au"]);
-    assert.equal(formatMoney(run.answer.rows[0].netCost), "¥1,279.20");
-    assert.equal(run.answer.usedTemplate, false);
+    // 按网上、网页填卡算（不假设能用 Apple Pay），数字全部来自代码
+    assert.equal(run.answer.rows[0].quote.applePayAccepted, false);
+    assert.equal(run.answer.usedTemplate, true);
     assert.deepEqual(run.merchantsTried, ["JB Hi-Fi"]);
     assert.equal(run.answer.deals.length, 1);
+    // 用户的卡不发给 Google
+    const sent = JSON.stringify(model.doStreamCalls[0].prompt);
+    assert.ok(!sent.includes("畅享"));
   });
 
-  test("几家报价一次交给工具；第 4 家不再算", async () => {
+  test("列了 4 家：只算前 3 家，第 4 家记下来", async () => {
     const shops = ["JB Hi-Fi", "Officeworks", "The Good Guys", "Myer"];
     const model = new MockLanguageModelV4({
-      doGenerate: [
-        callTool(
-          "compute_saving",
-          {
-            quotes: shops
-              .slice(0, 3)
-              .map((m) => ({ ...airpodsCall, merchant: m })),
-          },
-          "c1",
+      doStream: [
+        searched(
+          shops.map((m) => `价格｜${m}｜AirPods Pro 3｜A$285`),
+          ["jbhifi.com.au", "officeworks.com.au"],
         ),
-        callTool(
-          "compute_saving",
-          { quotes: [{ ...airpodsCall, merchant: "Myer" }] },
-          "c2",
-        ),
-        finalText("比完了。"),
       ],
     });
     const run = await runAgent("AirPods Pro 3 哪家便宜", ctx, {}, { model });
     assert.ok(run.ok);
-    assert.equal(run.answer.rows.length + run.answer.unsourced.length, 3);
+    assert.equal(run.answer.rows.length, 2);
+    assert.equal(run.answer.unsourced.length, 1);
     assert.deepEqual(run.merchantsTried, shops);
   });
 
   test("卡号在调用模型之前就拦下", async () => {
-    const model = new MockLanguageModelV4({
-      doGenerate: [finalText("不该调用")],
-    });
+    const model = new MockLanguageModelV4({ doStream: [searched(["没查到"])] });
     const run = await runAgent(
       "我的卡号 6217 0000 1234 5678，帮我看看 MacBook 哪家便宜",
       ctx,
@@ -388,17 +418,46 @@ describe("Agent 跑一轮（假模型）", () => {
     );
     assert.equal(run.ok, false);
     assert.equal(!run.ok && run.reason, "红线");
-    assert.equal(model.doGenerateCalls.length, 0);
+    assert.equal(model.doStreamCalls.length, 0);
   });
 
-  test("模型出错：返回 ok: false，页面保留方案卡", async () => {
+  test("模型出错：返回 ok: false", async () => {
     const model = new MockLanguageModelV4({
-      doGenerate: async () => {
+      doStream: async () => {
         throw new Error("服务暂时不可用");
       },
     });
-    const run = await runAgent("MacBook Air 哪家便宜", ctx, {}, { model });
+    const run = await runAgent(
+      "MacBook Air 哪家便宜",
+      ctx,
+      {},
+      { model, timeoutMs: 5_000 },
+    );
     assert.equal(run.ok, false);
     assert.equal(!run.ok && run.reason, "出错");
+  });
+
+  test("连续一段时间没动静就算卡住，不干等到总超时", async () => {
+    const model = new MockLanguageModelV4({
+      doStream: async () => ({
+        // 开个头就再也不出字
+        stream: new ReadableStream<StreamPart>({
+          start(controller) {
+            controller.enqueue({ type: "stream-start", warnings: [] });
+          },
+        }),
+      }),
+    });
+    const started = Date.now();
+    const run = await runAgent(
+      "AirPods Pro 3 哪家便宜",
+      ctx,
+      {},
+      { model, timeoutMs: 5_000, silenceMs: 100 },
+    );
+    assert.equal(run.ok, false);
+    assert.equal(!run.ok && run.reason, "超时");
+    assert.match(!run.ok ? (run.error ?? "") : "", /没有动静/);
+    assert.ok(Date.now() - started < 2_000);
   });
 });

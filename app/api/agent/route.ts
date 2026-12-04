@@ -17,7 +17,7 @@ import { fxFor } from "@/lib/fx-cache";
 import { merchantNotes } from "@/lib/merchants";
 
 // Agent 自己最多跑 60 秒（lib/agent/model.ts），留出余量；Vercel 免费版函数最长 300 秒
-export const maxDuration = 90;
+export const maxDuration = 180; // 比价最多 150 秒（B42）
 
 const MAX_LENGTH = 600; // 带上反问之前的问题，比 /api/ask 的单句长一些
 

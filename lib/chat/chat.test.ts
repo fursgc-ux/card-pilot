@@ -425,15 +425,8 @@ describe("跑一轮对话（假模型）", () => {
   });
 
   test("联网比价先推进度（中间结果），再推最终结果", async () => {
-    // 子 Agent 也用假模型：直接回一句话、不调工具 → 比价失败，工具照样交回结果
-    const sub = new MockLanguageModelV4({
-      doGenerate: async () => ({
-        content: [{ type: "text", text: "没查到" }],
-        finishReason: { unified: "stop", raw: undefined },
-        usage,
-        warnings: [],
-      }),
-    });
+    // 子 Agent 也用假模型：搜完只写"没查到" → 没有能比的价格，工具照样交回结果
+    const sub = new MockLanguageModelV4({ doStream: [say("没查到")] });
     const model = new MockLanguageModelV4({
       doStream: [
         callTool("compare_prices", { request: "AirPods Pro 3 在哪买便宜" }),

@@ -1,39 +1,29 @@
-// Agent 比价（M3 第 6a 步）：模型自己决定搜什么、比哪几家；每查到一家价格，就调用规则引擎算省多少。
-// 和固定流程（lib/ask.ts）的分工：常见问题走固定流程，快、稳、便宜；大额比价和固定流程接不住的问题交给这里。
+// Agent 比价（M3 第 6a 步起；B42 后改成两步）：
+//   第一步，Gemini 只用 Google 搜索，按固定格式把各家价格列出来（prompt.ts）；
+//   第二步，代码逐行解析（parse.ts），每家报价交给规则引擎算刷哪张卡、省多少（quote.ts），整理成比价卡（build.ts）。
+// 原来是"一次调用里，Gemini 一边搜索、一边调我们的算卡工具"。2026-12-03 起查 AirPods 约一半卡住，
+// 放宽到 120 秒、调低思考档位都不行；只搜索时 12 次全部查完（B42 对照）。
+// 比价不是结账前的快速询问，项目主人定了"让它查完再给结果"：思考档位用默认（质量优先），超时放宽到 150 秒，
+// 另外看"多久没动静"：流式调用里思考和搜索的字一直在出，连续 60 秒一个字都没有才算卡住。
 //
 // 守的产品规则：
-// - 红线先查：卡号、验证码在调用模型之前就拦下
-// - 外部优惠跟着报价一起交给 compute_saving，不再单独调一次工具（少一轮）
-// - 数字只来自工具：比价卡由代码整理（build.ts），模型写的解释要过数字核对
-// - 网上的价格标出处、标"需核实"，用户可以改（第 6b 步）
-// - 超时或出错不硬撑：返回 ok: false，页面保留方案卡
-// 进度提示：每搜完一轮、每算完一家，就通过 onProgress 告诉页面，让用户"等得明白"（选型 1A）
-//
-// 第 6a 步评测后改过一次（P90 44.7 秒、2 / 8 超时）：原来每查到一家就单独调用一次工具，
-// 一次比价要 5 到 6 轮，每轮都把前面的搜索结果再发一遍，输入涨到 1.8 万 token。
-// 改成"先一次搜齐，再一次性把几家报价交给工具"，轮数和输入都少了。
+// - 红线先查：卡号、验证码在调用模型之前就拦下；用户的卡不发给 Google，算卡全在我们的代码里
+// - 数字只来自代码：价格由代码从列出的行里解析，省多少由规则引擎算，比价卡上的话用代码模板
+// - 网上的价格标出处、标"需核实"，用户可以改（第 6b 步）；对不上搜索来源的商家不参与比较
+// - 超时或出错不硬撑：返回 ok: false
+// 进度提示：搜索中每 20 秒报一次"还在搜"，搜完、每算完一家都报，让用户"等得明白"（选型 1A）
 
 import { google } from "@ai-sdk/google";
-import { generateText, isStepCount, tool, type LanguageModel } from "ai";
-import { z } from "zod";
+import { streamText, type LanguageModel } from "ai";
 import { formatMoneyShort } from "../money";
+import type { MerchantCategory } from "../recommend/types";
 import { screenInput } from "../understand/guard";
 import { buildAgentAnswer, type AgentLog } from "./build";
-import {
-  agentModel,
-  AGENT_TIMEOUT_MS,
-  MAX_MERCHANTS,
-  MAX_STEPS,
-} from "./model";
-import { agentInstructions } from "./prompt";
-import { quoteInput, toPriceQuote } from "./schema";
-import {
-  cardLabel,
-  priceQuote,
-  quoteForModel,
-  type QuoteContext,
-} from "./quote";
-import { merchantKey, siteOf } from "./sources";
+import { agentModel, AGENT_TIMEOUT_MS, SILENCE_MS } from "./model";
+import { parseSearchText } from "./parse";
+import { searchInstructions } from "./prompt";
+import { priceQuote, type QuoteContext } from "./quote";
+import { siteOf } from "./sources";
 import type { AgentAnswer, WebSource } from "./types";
 import type { NumberCheck } from "../answer/check-numbers";
 
@@ -46,8 +36,11 @@ export interface AgentHooks {
 export interface AgentDeps {
   model?: LanguageModel; // 测试时换成假模型
   timeoutMs?: number;
-  // 思考档位，不填用模型默认（选型 1A）。评测脚本用它对比快慢和准不准（2026-12-03 起 AirPods 连续超时）
+  silenceMs?: number; // 连续多久没动静算卡住
+  // 思考档位，不填用模型默认（选型 1A，咨询类质量优先）。评测脚本用它做对照
   thinking?: "low" | "medium" | "high";
+  // 商品类别（主 Agent 知道就传）：商家不在常见商户表里时用它
+  category?: MerchantCategory;
 }
 
 export interface AgentTokens {
@@ -61,8 +54,9 @@ export type AgentRun =
       ok: true;
       answer: AgentAnswer;
       numberCheck: NumberCheck;
-      rawText: string; // 模型写的原话（没过核对时页面上看不到），评测时用来看为什么换了模板
-      merchantsTried: string[]; // 交给过工具的商户（去重前），评测用来看有没有超过家数
+      rawText: string; // Gemini 列出来的原文，评测时对照解析结果
+      merchantsTried: string[]; // 列出来的所有商家（含超过家数被丢掉的），评测用来看有没有超过家数
+      skippedLines: string[]; // 对不上格式、被丢掉的行
       searchQueries: string[];
       steps: number;
       tokens: AgentTokens;
@@ -79,21 +73,15 @@ export type AgentRun =
 export const AGENT_FAILED_REPLY =
   "联网比价这次没查到，先按上面的方案刷卡；也可以告诉我在哪家买、价格多少，我直接帮你算。";
 
-const dealInput = z.object({
-  merchant: z.string().min(1),
-  title: z.string().min(1).max(40).describe("优惠名称，如 Apple 教育优惠"),
-  detail: z
-    .string()
-    .min(1)
-    .max(120)
-    .describe("一句话说清条件和力度，照网页写，不要自己估算"),
-});
-
 interface GoogleMeta {
   groundingMetadata?: {
     webSearchQueries?: string[] | null;
     searchEntryPoint?: { renderedContent?: string | null } | null;
   } | null;
+}
+
+class Stalled extends Error {
+  name = "TimeoutError";
 }
 
 export async function runAgent(
@@ -107,96 +95,93 @@ export async function runAgent(
   if (guard.blocked)
     return { ok: false, reason: "红线", reply: guard.reply!, ms: 0 };
 
-  const log: AgentLog = { quotes: [], deals: [] };
-  const merchantsTried: string[] = [];
-
-  const tools = {
-    google_search: google.tools.googleSearch({}),
-    compute_saving: tool({
-      description: `用 Card Pilot 的规则引擎，算各家报价用用户的每张卡能省多少人民币（返现减手续费）、到手成本多少。几家报价一次传进来，最多 ${MAX_MERCHANTS} 家。省多少、到手成本只能以这个工具的结果为准。`,
-      inputSchema: z.object({
-        quotes: z.array(quoteInput).min(1).max(MAX_MERCHANTS),
-        deals: z
-          .array(dealInput)
-          .max(3)
-          .optional()
-          .describe(
-            "顺便记下查到的外部优惠（教育优惠、以旧换新、折扣码等），页面会标需核实；没有就不填",
-          ),
-      }),
-      execute: async ({ quotes, deals }) => {
-        log.deals.push(...(deals ?? []));
-        return quotes.map((input) => {
-          merchantsTried.push(input.merchant);
-          const keys = new Set(
-            log.quotes.map((q) => merchantKey(q.quote.merchant)),
-          );
-          if (
-            !keys.has(merchantKey(input.merchant)) &&
-            keys.size >= MAX_MERCHANTS
-          )
-            return {
-              商户: input.merchant,
-              结果: `已经比了 ${MAX_MERCHANTS} 家，这家不算，直接写结论`,
-            };
-          const result = priceQuote(toPriceQuote(input), ctx);
-          log.quotes.push(result);
-          hooks.onProgress?.(
-            `查到 ${input.merchant} ${formatMoneyShort(result.quote.price)}，正在算哪张卡最省…`,
-          );
-          return quoteForModel(result, ctx.library);
-        });
-      },
-    }),
+  const timeoutMs = deps.timeoutMs ?? AGENT_TIMEOUT_MS;
+  const silenceMs = deps.silenceMs ?? SILENCE_MS;
+  const controller = new AbortController();
+  const overall = setTimeout(
+    () => controller.abort(new Stalled(`超过 ${timeoutMs / 1000} 秒`)),
+    timeoutMs,
+  );
+  let silence: ReturnType<typeof setTimeout> | undefined;
+  const heard = () => {
+    clearTimeout(silence);
+    silence = setTimeout(
+      () =>
+        controller.abort(new Stalled(`连续 ${silenceMs / 1000} 秒没有动静`)),
+      silenceMs,
+    );
   };
+  // 搜索要几十秒，每 20 秒报一次还在搜，用户知道没卡住
+  let searching = true;
+  const ticker = setInterval(() => {
+    if (searching)
+      hooks.onProgress?.(
+        `还在搜各家的价格（已经 ${Math.round((Date.now() - started) / 1000)} 秒）…`,
+      );
+  }, 20_000);
 
   try {
-    const result = await generateText({
+    heard();
+    const result = streamText({
       model: deps.model ?? agentModel(),
-      instructions: agentInstructions(
-        ctx.user.cardIds.map((id) => cardLabel(id, ctx.library)),
-      ),
+      instructions: searchInstructions(),
       prompt: question,
-      tools,
-      stopWhen: isStepCount(MAX_STEPS),
-      ...(deps.thinking && {
-        providerOptions: {
-          google: { thinkingConfig: { thinkingLevel: deps.thinking } },
+      tools: { google_search: google.tools.googleSearch({}) },
+      providerOptions: {
+        google: {
+          // 把思考的摘要也流回来：不显示给用户，只用来判断"还在干活"
+          thinkingConfig: {
+            includeThoughts: true,
+            ...(deps.thinking && { thinkingLevel: deps.thinking }),
+          },
         },
-      }),
-      onStepEnd: (step) => {
-        const meta = (step.providerMetadata?.google ?? {}) as GoogleMeta;
-        const searched = meta.groundingMetadata?.webSearchQueries?.length ?? 0;
-        if (
-          searched > 0 &&
-          step.toolCalls.every((c) => c.toolName !== "compute_saving")
-        )
-          hooks.onProgress?.("网页搜完了，正在核对各家价格…");
       },
-      abortSignal: AbortSignal.timeout(deps.timeoutMs ?? AGENT_TIMEOUT_MS),
+      abortSignal: controller.signal,
+      onError: () => {}, // 错误在下面接住；默认会把整个错误对象打到控制台
     });
 
-    const sources: WebSource[] = result.steps.flatMap((s) =>
-      s.sources.flatMap((src) =>
-        src.sourceType === "url"
-          ? [{ site: siteOf(src.url, src.title), url: src.url }]
-          : [],
-      ),
-    );
-    const metas = result.steps.map(
-      (s) => (s.providerMetadata?.google ?? {}) as GoogleMeta,
-    );
-    const searchQueries = metas.flatMap(
-      (m) => m.groundingMetadata?.webSearchQueries ?? [],
-    );
-    const searchSuggestionHtml =
-      metas
-        .map((m) => m.groundingMetadata?.searchEntryPoint?.renderedContent)
-        .filter((html): html is string => !!html)
-        .at(-1) ?? null;
+    let text = "";
+    for await (const part of result.fullStream) {
+      heard();
+      if (part.type === "error") throw part.error;
+      if (part.type === "text-delta") {
+        if (!text) {
+          searching = false;
+          hooks.onProgress?.("网页搜完了，正在整理各家价格…");
+        }
+        text += part.text;
+      }
+    }
+    if (controller.signal.aborted) throw controller.signal.reason;
+    searching = false;
 
+    const parsed = parseSearchText(text, deps.category);
+    const log: AgentLog = { quotes: [], deals: parsed.deals };
+    for (const quote of parsed.quotes) {
+      log.quotes.push(priceQuote(quote, ctx));
+      hooks.onProgress?.(
+        `查到 ${quote.merchant} ${formatMoneyShort(quote.price)}，正在算哪张卡最省…`,
+      );
+    }
+
+    const sources: WebSource[] = (await result.sources).flatMap((src) =>
+      src.sourceType === "url"
+        ? [{ site: siteOf(src.url, src.title), url: src.url }]
+        : [],
+    );
+    const meta = ((await result.providerMetadata)?.google ?? {}) as GoogleMeta;
+    const usage = await result.totalUsage;
+
+    // 比价卡上的话用代码模板（text 传空）：数字全部来自代码；解释由主对话的模型来写
     const { answer, numberCheck } = buildAgentAnswer(
-      { question, log, sources, searchSuggestionHtml, text: result.text },
+      {
+        question,
+        log,
+        sources,
+        searchSuggestionHtml:
+          meta.groundingMetadata?.searchEntryPoint?.renderedContent ?? null,
+        text: "",
+      },
       ctx.library,
       ctx.fx,
     );
@@ -204,27 +189,41 @@ export async function runAgent(
       ok: true,
       answer,
       numberCheck,
-      rawText: result.text,
-      merchantsTried,
-      searchQueries,
-      steps: result.steps.length,
+      rawText: text,
+      merchantsTried: [
+        ...parsed.quotes.map((q) => q.merchant),
+        ...parsed.extraMerchants,
+      ],
+      skippedLines: parsed.skipped,
+      searchQueries: meta.groundingMetadata?.webSearchQueries ?? [],
+      steps: (await result.steps).length,
       tokens: {
-        input: result.totalUsage.inputTokens ?? 0,
-        output: result.totalUsage.outputTokens ?? 0,
-        reasoning: result.totalUsage.outputTokenDetails?.reasoningTokens ?? 0,
+        input: usage.inputTokens ?? 0,
+        output: usage.outputTokens ?? 0,
+        reasoning: usage.outputTokenDetails?.reasoningTokens ?? 0,
       },
       ms: Date.now() - started,
     };
   } catch (error) {
     const e = error as { name?: string; message?: string; statusCode?: number };
-    const timedOut = e.name === "TimeoutError" || e.name === "AbortError";
+    const timedOut =
+      e.name === "TimeoutError" ||
+      e.name === "AbortError" ||
+      controller.signal.aborted;
+    const reason = controller.signal.reason as { message?: string } | undefined;
     return {
       ok: false,
       reason: timedOut ? "超时" : "出错",
       reply: AGENT_FAILED_REPLY,
       // 只记错误信息和状态码，不记请求细节
-      error: `${e.statusCode ?? ""} ${e.message ?? String(error)}`.trim(),
+      error: timedOut
+        ? (reason?.message ?? e.message ?? "超时")
+        : `${e.statusCode ?? ""} ${e.message ?? String(error)}`.trim(),
       ms: Date.now() - started,
     };
+  } finally {
+    clearTimeout(overall);
+    clearTimeout(silence);
+    clearInterval(ticker);
   }
 }

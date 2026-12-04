@@ -21,7 +21,7 @@ import { logTurn, summarizeTools, type TurnLog } from "./log";
 
 export const MAX_INPUT_LENGTH = 300; // 和 /api/ask 一样：一句话够用了
 export const MAX_HISTORY = 20; // 只带最近 20 条消息：本次会话的记忆，够用又不至于越聊越贵
-export const CHAT_TIMEOUT_MS = 85_000; // 比价自己最多 60 秒，留出主 Agent 前后几步的时间
+export const CHAT_TIMEOUT_MS = 240_000; // 比价自己最多 150 秒（B42 后让它查完再给结果），留出主 Agent 前后几步的时间
 
 const BLOCKED_NOTE = (what: Sensitive) =>
   `（这条消息里有${what}，已被拦下，原话没有发给模型）`;
