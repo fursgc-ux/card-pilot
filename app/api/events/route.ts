@@ -2,10 +2,14 @@
 // 现在只写进服务器日志（本机是终端，部署后是 Vercel 的日志），M4 接上数据库再正式存。
 // 隐私：只收卡的 id 和商户名，不收用户说的原话、金额和任何卡号。
 
+import { apiDenied } from "@/lib/access";
+
 const EVENTS = ["就用这张", "换一张"] as const;
 const ID = /^[a-z0-9-]{1,60}$/;
 
 export async function POST(request: Request) {
+  const denied = await apiDenied(request);
+  if (denied) return denied;
   const body = (await request.json().catch(() => null)) as Record<
     string,
     unknown

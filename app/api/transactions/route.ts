@@ -3,6 +3,7 @@
 // 每笔返多少、活动进度，都是每次从交易记录现算的（第 4 小步，lib/transactions/progress.ts）。
 // 现在只在本机用，没有登录；第 6 小步部署时整个网站加访问口令。
 
+import { apiDenied } from "@/lib/access";
 import { appToday } from "@/lib/dates";
 import { fxFor } from "@/lib/fx-cache";
 import { deepseekCategoryGuesser } from "@/lib/transactions/category-model";
@@ -14,7 +15,9 @@ import {
 import { addManual, listForPage } from "@/lib/transactions/service";
 import { defaultStore } from "@/lib/transactions/store";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const denied = await apiDenied(request);
+  if (denied) return denied;
   const today = appToday();
   return Response.json(
     await listForPage(
@@ -27,6 +30,8 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  const denied = await apiDenied(request);
+  if (denied) return denied;
   const store = defaultStore();
   if (!store)
     return Response.json(

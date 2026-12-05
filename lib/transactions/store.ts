@@ -1,9 +1,10 @@
 // 交易记录存在哪：写成一层可替换的接口（项目主人定，2026-12-05）。
 // 第 1 到 5 小步先存本机文件 data/private/transactions.json（不提交，只在本机开发时能用）；
-// 第 6 小步换成 Supabase，只要再写一个实现这个接口的类，记账、去重、进度的逻辑都不用改。
+// 第 6 小步加了 Supabase（supabase-store.ts），实现同一个接口，记账、去重、进度的逻辑都不用改。
 
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
+import { supabaseFromEnv } from "./supabase-store";
 import type { Transaction } from "./types";
 
 export interface TransactionStore {
@@ -103,11 +104,16 @@ export class MemoryTransactionStore implements TransactionStore {
   }
 }
 
-// 线上（Vercel）的文件系统不能长期写，第 6 小步接 Supabase 之前，线上不开放记账。
-// CARD_PILOT_TX_FILE 可以换一个文件（试跑脚本用，免得测试数据混进你自己的记录）
+// 用哪一份存储（第 6 小步）：
+// 1. 设了 CARD_PILOT_TX_FILE：用这个本机文件（试跑脚本用，免得测试数据混进你自己的记录）；
+// 2. 配了 Supabase（SUPABASE_URL 和 SUPABASE_SECRET_KEY）：用 Supabase，线上就是这样；
+// 3. 本机开发：用 data/private/transactions.json；
+// 4. 线上又没配 Supabase：不开放记账（Vercel 的文件系统不能长期写），页面显示示例。
 export function defaultStore(): TransactionStore | null {
+  if (process.env.CARD_PILOT_TX_FILE)
+    return new FileTransactionStore(process.env.CARD_PILOT_TX_FILE);
+  const supabase = supabaseFromEnv();
+  if (supabase) return supabase;
   if (process.env.NODE_ENV === "production") return null;
-  return new FileTransactionStore(
-    process.env.CARD_PILOT_TX_FILE || DEFAULT_FILE,
-  );
+  return new FileTransactionStore(DEFAULT_FILE);
 }

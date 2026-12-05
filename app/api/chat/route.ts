@@ -6,6 +6,7 @@
 // 隐私：卡号、验证码在调模型之前拦下（lib/chat/run.ts）；控制台只记数量，不记用户原话；
 // 事件日志只在本机开发时写进 data/private（lib/chat/log.ts）。
 
+import { apiDenied } from "@/lib/access";
 import { createUIMessageStreamResponse, safeValidateUIMessages } from "ai";
 import { chatStream, prepareMessages } from "@/lib/chat/run";
 import { campaigns, cards } from "@/lib/cards";
@@ -18,6 +19,8 @@ import { ownerChatState } from "@/lib/transactions/owner";
 export const maxDuration = 300;
 
 export async function POST(request: Request) {
+  const denied = await apiDenied(request);
+  if (denied) return denied;
   const body = (await request.json().catch(() => null)) as {
     id?: unknown;
     messages?: unknown;

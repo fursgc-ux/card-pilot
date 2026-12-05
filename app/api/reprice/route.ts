@@ -2,6 +2,7 @@
 // 比价卡上"价格不对？改一下"：用户填了实际价格，用固定流程马上重算这一家，不调模型、不联网。
 // 请求体 { "quote": { 商户、商品、币种、线上线下… }, "amount": 279 }，返回 { "row": 比价卡的一行 }。
 
+import { apiDenied } from "@/lib/access";
 import { toRow } from "@/lib/agent/build";
 import { priceQuote } from "@/lib/agent/quote";
 import { quoteInput, toPriceQuote } from "@/lib/agent/schema";
@@ -13,6 +14,8 @@ import { minorPerMajor } from "@/lib/money";
 import { ownerUserState } from "@/lib/transactions/owner";
 
 export async function POST(request: Request) {
+  const denied = await apiDenied(request);
+  if (denied) return denied;
   const body = (await request.json().catch(() => null)) as {
     quote?: Record<string, unknown>;
     amount?: unknown;
