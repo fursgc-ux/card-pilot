@@ -260,6 +260,42 @@ describe("核对模型的话", () => {
     );
   });
 
+  test('B56 有报名提示却说"报不报名都不影响""不报名也不亏"：算对不上；没有报名提示时可以说', () => {
+    const tip = [
+      "报名提示：报名Apple Pay 首笔返 100%（最高 5 美元）后，用长城卓隽留学卡（澳元）能比现在的推荐多省 ¥19.97",
+    ];
+    assert.deepEqual(
+      checkReply(
+        "中行的 Apple Pay 两个活动还没报名，报不报都不影响这笔的最优选择。",
+        tip,
+      ).enrollment,
+      ["报不报都不影响"],
+    );
+    assert.deepEqual(
+      checkReply(
+        "另外中行那两个活动你还没报名，报不报名都不影响这笔的选择。",
+        tip,
+      ).enrollment,
+      ["报不报名都不影响"],
+    );
+    assert.deepEqual(checkReply("不报名也不亏。", tip).enrollment, [
+      "不报名也不亏",
+    ]);
+    // 照报名提示说的：没问题
+    assert.deepEqual(
+      checkReply(
+        "报名中行 Apple Pay 首笔返 100% 后，换长城卓隽卡能再多省一些。",
+        tip,
+      ).enrollment,
+      [],
+    );
+    // 没有报名提示：报不报名确实不影响这笔，可以说
+    assert.deepEqual(
+      checkReply("报不报名都不影响这笔。", ["推荐：畅享留学白金卡"]).enrollment,
+      [],
+    );
+  });
+
   test("没调工具、例句里的数字：算有出处（S8）", async () => {
     const out = await finalizeReply(
       `可以问"${EXAMPLE_QUESTIONS[0]}"`,

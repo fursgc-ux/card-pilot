@@ -9,7 +9,7 @@ import { merchantNotes } from "../merchants";
 import { recommend } from "../recommend/engine";
 import type { SpendQuery, UserState } from "../recommend/types";
 import { checkNumbers } from "./check-numbers";
-import { buildFacts, templateAnswer } from "./facts";
+import { buildFacts } from "./facts";
 import {
   cardText,
   planText,
@@ -192,14 +192,6 @@ describe("B24 省不了钱时的数字核对和模板", () => {
       checkNumbers("刷哪张都省 ¥0.00。", ["这笔刷哪张都没有返现"]).ok,
       true,
     );
-  });
-
-  test('活动都过期时，兜底模板也说清楚"活动都已结束"', () => {
-    const text = templateAnswer(
-      recommend(coles("2027-01-05"), user, library, fallbackFx),
-      library,
-    );
-    assert.match(text, /都没有进行中的活动/);
   });
 });
 

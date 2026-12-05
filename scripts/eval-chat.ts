@@ -7,6 +7,8 @@
 //                                     照样走解析、算卡、比价卡；评测看的是"该不该比价、比的是什么、怎么跟用户说"，
 //                                     查到的价格准不准由 npm run eval:agent 评）
 //   npm run eval:chat -- --demo       用演示模式的假模型跑一遍、不跑裁判，只检查脚本本身通不通（不花钱、不用密钥）
+//   npm run eval:chat -- --repeat 3   同一套题连跑 3 遍，最后统计每道题几遍对（稳定性；第 7 步项目主人定）。
+//                                     模型每次答得不完全一样（B54：同一句话这次比价、下次不比），只跑一遍看不出来
 // 需要 .env.local 里的 DEEPSEEK_API_KEY（主 Agent）和 GOOGLE_GENERATIVE_AI_API_KEY（裁判，evals/judge.ts）。
 //
 // 切换首页的标准（项目主人 2026-12-04 定）：
@@ -33,7 +35,7 @@ import { answerText } from "../lib/answer/view";
 import { campaigns, cards } from "../lib/cards";
 import type { TurnLog } from "../lib/chat/log";
 import { demoOptions, demoSearchModel } from "../lib/chat/demo-model";
-import type { RecentAutoLog } from "../lib/understand/to-query";
+import type { RecentAutoLog } from "../lib/tools/types";
 import { catalogFor } from "../lib/chat/prompt";
 import { chatStream, prepareMessages } from "../lib/chat/run";
 import { fallbackFx } from "../lib/fx";
@@ -71,6 +73,7 @@ const multi = args.includes("--multi");
 const web = args.includes("--web");
 const split = argOf("--split") ?? "调试";
 const only = argOf("--only");
+const repeat = Math.max(1, Number(argOf("--repeat") ?? 1));
 const DEMO_DATE = "2026-12-05";
 const library = { cards, campaigns, merchantNotes };
 
@@ -273,7 +276,7 @@ function printRun(run: TurnRun, problems: string[], label: string) {
   const flags = [
     l?.blocked ? "红线拦下" : "",
     l?.usedRewrite
-      ? `改写一次后通过（${[...(l.unknownNumbers ?? []), ...(l.foreignWords ?? []), ...(l.judgments ?? [])].join("、")}）`
+      ? `改写一次后通过（${[...(l.unknownNumbers ?? []), ...(l.foreignWords ?? []), ...(l.judgments ?? []), ...(l.enrollment ?? [])].join("、")}）`
       : "",
     l?.usedFallback ? "兜底" : "",
     l?.error ? `出错 ${l.error}` : "",
@@ -494,6 +497,10 @@ async function single() {
     `  整题全对：${rate(lines.filter((l) => !l.problems.length).length, lines.length)}`,
   );
   speedAndCost(lines.map((l) => l.run));
+  const outcome: Outcome = {
+    results: lines.map((l) => ({ id: l.id, ok: !l.problems.length })),
+    runs: lines.map((l) => l.run),
+  };
   save(
     "single",
     lines.map((l) => ({
@@ -507,6 +514,7 @@ async function single() {
       log: l.run.log,
     })),
   );
+  return outcome;
 }
 
 // ===== 多轮：轨迹评测 =====
@@ -667,9 +675,65 @@ async function multiTurn() {
       })),
     })),
   );
+  return {
+    results: results.map((r) => ({
+      id: r.c.id,
+      ok: r.problems.every((p) => !p.length),
+    })),
+    runs: results.flatMap((r) => r.runs),
+  };
 }
 
-(multi ? multiTurn() : single()).catch((error) => {
+// ===== 稳定性：同一套题跑几遍 =====
+
+type Outcome = { results: { id: string; ok: boolean }[]; runs: TurnRun[] };
+
+function stability(rounds: Outcome[]) {
+  const ids = rounds[0].results.map((r) => r.id);
+  const passes = ids.map((id) => ({
+    id,
+    ok: rounds.filter((o) => o.results.find((r) => r.id === id)?.ok).length,
+  }));
+  const n = rounds.length;
+  const unit = multi ? "段" : "道";
+  console.log(`\n===== ${n} 遍合计（稳定性）=====`);
+  console.log(
+    `  各遍${multi ? "整段通过" : "整题全对"}：${rounds
+      .map(
+        (o) => `${o.results.filter((r) => r.ok).length} / ${o.results.length}`,
+      )
+      .join("、")}`,
+  );
+  console.log(
+    `  ${n} 遍都对：${rate(passes.filter((p) => p.ok === n).length, ids.length)}`,
+  );
+  const shaky = passes.filter((p) => p.ok > 0 && p.ok < n);
+  console.log(
+    `  有时对有时错：${shaky.length} ${unit}${shaky.length ? `（${shaky.map((p) => `${p.id} ${p.ok}/${n}`).join("、")}）` : ""}`,
+  );
+  const never = passes.filter((p) => p.ok === 0);
+  console.log(
+    `  ${n} 遍都错：${never.length} ${unit}${never.length ? `（${never.map((p) => p.id).join("、")}）` : ""}`,
+  );
+  console.log(
+    `  按${unit}次算的通过率：${rate(
+      passes.reduce((s, p) => s + p.ok, 0),
+      ids.length * n,
+    )}`,
+  );
+  speedAndCost(rounds.flatMap((o) => o.runs));
+}
+
+async function main() {
+  const rounds: Outcome[] = [];
+  for (let i = 1; i <= repeat; i++) {
+    if (repeat > 1) console.log(`\n===== 第 ${i} / ${repeat} 遍 =====`);
+    rounds.push(multi ? await multiTurn() : await single());
+  }
+  if (repeat > 1) stability(rounds);
+}
+
+main().catch((error) => {
   console.error(error);
   process.exit(1);
 });

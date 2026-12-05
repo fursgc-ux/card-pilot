@@ -271,6 +271,7 @@ export function chatStream(turn: ChatTurn): ReadableStream<UIMessageChunk> {
         usedFallback: done?.usedFallback,
         unknownNumbers: done?.problems.unknownNumbers,
         judgments: done?.problems.judgments,
+        enrollment: done?.problems.enrollment,
         foreignWords: done?.problems.foreignWords,
         ms: Date.now() - started,
         tokens,

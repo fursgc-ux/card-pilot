@@ -1,6 +1,5 @@
 // 把规则引擎算出的结果整理成"资料清单"：一行一条事实，数字全部由代码算好、格式化好。
 // 模型写解释时只能用这份清单里的数字；核对模型的回答时，也拿这份清单当标准。
-// 模型出错或核对不过时，用 templateAnswer() 直接拿清单拼一段固定格式的回答兜底。
 
 import { campaignsForCard } from "../card-library";
 import { formatMoney } from "../money";
@@ -138,46 +137,4 @@ export function buildFacts(
     `汇率：${rec.fx.provider}，金额都是估算${rec.fx.isFallback ? "（这次用的是备用汇率）" : ""}`,
   );
   return facts;
-}
-
-// 兜底回答：模型出错或数字核对不过时用。只拼清单里已有的内容，不新增任何数字
-export function templateAnswer(rec: Recommendation, library: Library): string {
-  const best = rec.best;
-  if (!best || best.saving.amount <= 0) {
-    // 和资料清单说法一致：活动都过期了要说清楚（B24）；有没报名的活动能拿，照样给报名提示
-    const user = {
-      cardIds: rec.options.map((o) => o.cardId),
-      enrolledCampaignIds: [],
-      usage: {},
-    };
-    const sentences = [
-      hasActiveCampaigns(user, library, rec.query.date)
-        ? "这笔没有能拿的返现活动，刷哪张卡都省不了钱。"
-        : `你的几张卡在 ${rec.query.date} 都没有进行中的活动（卡库里的活动都已结束），这笔刷哪张都没有返现。`,
-    ];
-    if (rec.enrollTip) sentences.push(`${enrollTipFact(rec, library)}。`);
-    return sentences.join("");
-  }
-
-  const sentences = [
-    `推荐用${cardName(library, best.cardId)}，${best.method}付，这笔预计省 ${formatMoney(best.saving)}（估算）。`,
-  ];
-  if (best.rewards.length)
-    sentences.push(
-      `算进去的有：${best.rewards.map((r) => `${r.title} ${rewardAmount(r)}`).join("，")}。`,
-    );
-  const notes = [
-    ...best.others
-      .filter((o) => WORTH_TELLING.includes(o.status))
-      .map(
-        (o) => `${o.title}${o.reasons.at(-1) ? `：${o.reasons.at(-1)}` : ""}`,
-      ),
-    ...best.warnings,
-  ];
-  if (notes.length) sentences.push(`注意：${notes.join("；")}。`);
-  if (rec.alternative)
-    sentences.push(
-      `第二选择是${cardName(library, rec.alternative.cardId)}，预计省 ${formatMoney(rec.alternative.saving)}。`,
-    );
-  return sentences.join("");
 }

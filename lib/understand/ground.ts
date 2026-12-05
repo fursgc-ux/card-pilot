@@ -2,8 +2,7 @@
 // 起因：用户只说了"officeworks 吧"，模型却抽出了 A$600，这是照搬了提示词示例里"Officeworks 显示器 600"的金额。
 // 后面的规则计算、数字核对都很认真，可算的是一笔不存在的消费。所以输入端也要核对，不只核对输出。
 // 找不到就当作"不知道金额"，让流程去反问，而不是拿一个编出来的数去算。
-
-import type { Understanding } from "./schema";
+// 对话版里由算卡工具的参数校验调用（lib/tools/recommend-card.ts）。
 
 // 用户话里说过的所有金额：数字本身，以及带"千 / k""万 / w"时放大后的值（"6 万"算 60000）
 export function amountsSaid(text: string): number[] {
@@ -40,19 +39,4 @@ export function merchantSaid(
 ): boolean {
   const name = squash(merchant ?? "");
   return name.length >= 2 && squash(text).includes(name);
-}
-
-// 金额不在原话里就清空。目前不认中文数字（"五十八"），这种情况会去反问，宁可多问一句也不乱算
-export function groundAmount(
-  understanding: Understanding,
-  said: string,
-): Understanding {
-  const amount = understanding.amount;
-  if (amount === null) return understanding;
-  const found = amountsSaid(said).some(
-    (value) => Math.abs(value - amount) < 1e-6,
-  );
-  return found
-    ? understanding
-    : { ...understanding, amount: null, currency: null };
 }

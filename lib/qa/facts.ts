@@ -226,9 +226,9 @@ export function overviewFacts(
   );
 }
 
-// ===== 固定回复：不需要查卡库的情况 =====
+// ===== 以后再做 =====
 
-// CLAUDE.md 第 9 节"以后再做"
+// CLAUDE.md 第 9 节"以后再做"：对话版的系统提示用它回答"支不支持某某"
 export const LATER = [
   "香港卡",
   "储蓄卡",
@@ -244,22 +244,3 @@ export const LATER = [
   "替家里垫付和室友分账的记录",
   "附属卡用户",
 ];
-
-export function outOfScopeReply(topic: string | null): string {
-  const later =
-    topic && LATER.find((item) => topic.includes(item) || item.includes(topic));
-  const what = topic ? `"${topic}"` : "这个问题";
-  return (
-    `第一版还不支持${what}${later ? "，已经记在以后要做的计划里" : ""}。` +
-    "Card Pilot 现在只帮你算国内信用卡在境外消费刷哪张最划算，也能查活动进度、问活动规则。"
-  );
-}
-
-// 闲聊、要求改规则、编数字：不照做，说明能帮什么（不含任何数字，避免被当成事实）
-export const GUIDE_REPLY =
-  "我只按卡库里的活动和规则回答，不会改规则，也不会报卡库里没有的返现。你可以问我：某笔消费刷哪张卡、某个活动这个月还剩多少额度、要不要报名、几个活动能不能一起拿。";
-
-// 模型出错或数字核对不过时的兜底：直接把查到的事实连成一段
-export function templateQa(facts: string[]): string {
-  return facts.slice(0, 6).join("；") + "。";
-}

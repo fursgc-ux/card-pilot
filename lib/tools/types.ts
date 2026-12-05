@@ -9,11 +9,17 @@
 
 import type { AgentAnswer } from "../agent/types";
 import type { FxTable } from "../fx";
+import type { Money } from "../money";
 import type { Library } from "../recommend/engine";
 import type { UserState } from "../recommend/types";
 import type { Answer } from "../types";
 
-import type { RecentAutoLog } from "../understand/to-query";
+// 最近一笔自动记账（PRD F2 时态歧义：用户说"刚刚刷了"，10 分钟内有同币种同金额的记账，才算已付款）
+export interface RecentAutoLog {
+  cardId: string;
+  amount: Money;
+  minutesAgo: number;
+}
 
 export interface ToolContext {
   user: UserState;

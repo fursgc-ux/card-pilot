@@ -4,6 +4,8 @@
 //    小写的外文单词，资料里没有、也不在常用词表里，就算对不上。大写开头的多是商户名、卡名，不查，免得误伤。
 // 3. 额度评价核对（B46）："快用完了""只剩"这类对额度的评价，资料里有同样的说法才能说。
 //    D03：本期还剩 ¥92.68（上限 ¥100）也说"快用完了"；数字核对管不到这类话，提示词也没管住。
+// 4. 报名核对（B56）：工具给了"报名提示"（报名后换卡能多省），回答却说"报不报名都不影响""不报名也不亏"。
+//    第五次评测 66 轮出现 2 次，加上更早的 D04 一共 3 次，都是这几种固定说法，所以用代码认。
 // 没过：把对不上的地方告诉模型，让它照资料改写一次（项目主人 2026-12-03 选的方案）；还不过才换成代码写的兜底的话。
 
 import { generateText, type LanguageModel } from "ai";
@@ -22,11 +24,16 @@ export interface Problems {
   unknownNumbers: string[];
   foreignWords: string[];
   judgments?: string[]; // 资料里没有依据的额度评价
+  enrollment?: string[]; // 和报名提示矛盾的说法（B56）
 }
 
 // 对额度多少的评价。代码在额度真的快用完、已用完时会写进事实（answer/view.ts），模型照抄才行
 const JUDGMENT =
   /快用完|快用光|很快(?:就会)?用完|快到上限|快封顶|快没了|用得差不多|所剩不多|额度不多|只剩/g;
+
+// 说报名没用的几种说法。只在资料里有"报名提示"时才算错：没有报名提示，报不报名确实不影响这笔
+const ENROLL_DENIAL =
+  /报不报(?:名)?[^。！？，,；\n]{0,12}?(?:不影响|没影响|一样|没区别|没差别|无所谓|没关系)|(?:不报名|不用报名|没报名)也(?:不亏|没关系|一样|没区别|不影响)|报名(?:与否)?[^。！？，,；\n]{0,6}?(?:不影响|没影响)/g;
 
 export function checkReply(text: string, sources: string[]): Problems {
   const numbers = checkNumbers(text, sources);
@@ -45,13 +52,22 @@ export function checkReply(text: string, sources: string[]): Problems {
       ),
     ),
   ];
-  return { unknownNumbers: numbers.unknown, foreignWords, judgments };
+  const enrollment = sources.some((s) => s.startsWith("报名提示"))
+    ? [...new Set(text.match(ENROLL_DENIAL) ?? [])]
+    : [];
+  return {
+    unknownNumbers: numbers.unknown,
+    foreignWords,
+    judgments,
+    enrollment,
+  };
 }
 
 const passed = (p: Problems) =>
   p.unknownNumbers.length === 0 &&
   p.foreignWords.length === 0 &&
-  !p.judgments?.length;
+  !p.judgments?.length &&
+  !p.enrollment?.length;
 
 // 代码写的兜底：有卡片就让用户看卡片；没卡片的结果（进度、规则）直接列几条事实；什么工具都没调就介绍能做什么
 export function fallbackText(records: ToolRecord[]): string {
@@ -72,6 +88,9 @@ function describeProblems(p: Problems): string {
     p.foreignWords.length ? `混进了外文词：${p.foreignWords.join("、")}` : "",
     p.judgments?.length
       ? `这些对额度的评价资料里没有依据：${p.judgments.join("、")}（额度只照资料说"还剩多少"）`
+      : "",
+    p.enrollment?.length
+      ? `说了"${p.enrollment.join("、")}"，但资料里的报名提示写着报名后能多省（照报名提示说清楚报名能多省多少）`
       : "",
   ]
     .filter(Boolean)
