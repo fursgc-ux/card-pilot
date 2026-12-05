@@ -61,13 +61,17 @@ export type CashbackKind = "expected" | "received" | "none" | "unknown";
 export type TransactionSource = "apple_pay" | "sms" | "manual";
 export type TransactionStatus = "pending" | "confirmed" | "reconciled";
 
-// 一笔交易记录（示例数据已脱敏，只有卡片名称，没有卡号）
+// 交易页上的一笔交易（示例数据已脱敏，只有卡片名称，没有卡号）。
+// 真实记录存在 lib/transactions/ 的 Transaction 里，页面用的是从它换出来的这一份（lib/transactions/view.ts）
 export interface TransactionRecord {
   id: string;
   date: string;
+  time?: string | null; // 手机本地时间 HH:mm
   merchant: string;
   spend: Money;
-  cardId: string;
+  cardId: string | null; // 自动记账认不出是哪张卡时为空，等用户选
+  cardLabel?: string; // 钱包里的卡名：认不出卡时给用户看，帮他想起是哪张
+  refund?: boolean;
   source: TransactionSource;
   status: TransactionStatus;
   cashbackKind: CashbackKind;

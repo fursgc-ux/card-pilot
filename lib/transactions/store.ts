@@ -1,0 +1,103 @@
+// 交易记录存在哪：写成一层可替换的接口（项目主人定，2026-12-05）。
+// 第 1 到 5 小步先存本机文件 data/private/transactions.json（不提交，只在本机开发时能用）；
+// 第 6 小步换成 Supabase，只要再写一个实现这个接口的类，记账、去重、进度的逻辑都不用改。
+
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import type { Transaction } from "./types";
+
+export interface TransactionStore {
+  list(userId: string): Promise<Transaction[]>;
+  add(tx: Transaction): Promise<void>;
+  update(tx: Transaction): Promise<void>;
+  // 用户以前选过的"钱包卡名 → 卡"（认不出卡时让用户选一次，之后记住）
+  cardLabels(userId: string): Promise<Record<string, string>>;
+  rememberCardLabel(userId: string, key: string, cardId: string): Promise<void>;
+}
+
+interface FileData {
+  transactions: Transaction[];
+  cardLabels: Record<string, Record<string, string>>;
+}
+
+// 路径写成相对路径（相对项目文件夹），不要用 process.cwd() 拼：开发服务器（Turbopack）看到"process.cwd() + 变量"，
+// 会把整个项目文件夹都当成这个接口的依赖，它自己写开发日志也会触发重新编译，交易页就一直整页刷新（M4 第 2 小步试用时遇到）。
+// 对话日志（lib/chat/log.ts）一直是这么写的，没出过这个问题
+const DEFAULT_FILE = "data/private/transactions.json";
+
+// 本机文件。单用户、一次一个请求，够用；写的时候先写临时文件再改名，写到一半断电也不会把原文件写坏
+export class FileTransactionStore implements TransactionStore {
+  constructor(private readonly file = DEFAULT_FILE) {}
+
+  private read(): FileData {
+    try {
+      return JSON.parse(readFileSync(this.file, "utf8")) as FileData;
+    } catch {
+      return { transactions: [], cardLabels: {} };
+    }
+  }
+
+  private write(data: FileData) {
+    mkdirSync(path.dirname(this.file), { recursive: true });
+    const temp = `${this.file}.tmp`;
+    writeFileSync(temp, JSON.stringify(data, null, 2));
+    renameSync(temp, this.file);
+  }
+
+  async list(userId: string) {
+    return this.read().transactions.filter((t) => t.userId === userId);
+  }
+
+  async add(tx: Transaction) {
+    const data = this.read();
+    data.transactions.push(tx);
+    this.write(data);
+  }
+
+  async update(tx: Transaction) {
+    const data = this.read();
+    data.transactions = data.transactions.map((t) => (t.id === tx.id ? tx : t));
+    this.write(data);
+  }
+
+  async cardLabels(userId: string) {
+    return this.read().cardLabels[userId] ?? {};
+  }
+
+  async rememberCardLabel(userId: string, key: string, cardId: string) {
+    const data = this.read();
+    data.cardLabels[userId] = { ...data.cardLabels[userId], [key]: cardId };
+    this.write(data);
+  }
+}
+
+// 测试用：存在内存里
+export class MemoryTransactionStore implements TransactionStore {
+  transactions: Transaction[] = [];
+  labels: Record<string, Record<string, string>> = {};
+
+  async list(userId: string) {
+    return this.transactions.filter((t) => t.userId === userId);
+  }
+  async add(tx: Transaction) {
+    this.transactions.push(tx);
+  }
+  async update(tx: Transaction) {
+    this.transactions = this.transactions.map((t) => (t.id === tx.id ? tx : t));
+  }
+  async cardLabels(userId: string) {
+    return this.labels[userId] ?? {};
+  }
+  async rememberCardLabel(userId: string, key: string, cardId: string) {
+    this.labels[userId] = { ...this.labels[userId], [key]: cardId };
+  }
+}
+
+// 线上（Vercel）的文件系统不能长期写，第 6 小步接 Supabase 之前，线上不开放记账。
+// CARD_PILOT_TX_FILE 可以换一个文件（试跑脚本用，免得测试数据混进你自己的记录）
+export function defaultStore(): TransactionStore | null {
+  if (process.env.NODE_ENV === "production") return null;
+  return new FileTransactionStore(
+    process.env.CARD_PILOT_TX_FILE || DEFAULT_FILE,
+  );
+}

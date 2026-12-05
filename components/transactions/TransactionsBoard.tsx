@@ -1,26 +1,84 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { CampaignProgress, TransactionRecord } from "@/lib/types";
-import ManualEntryForm from "./ManualEntryForm";
+import ManualEntryForm, { type ManualValues } from "./ManualEntryForm";
 import ProgressCard from "./ProgressCard";
 import TransactionList from "./TransactionList";
 import SectionTitle from "@/components/SectionTitle";
 
 interface Props {
   progress: CampaignProgress[];
-  initialTransactions: TransactionRecord[];
+  progressToday: string; // 活动进度按哪天算剩几天（进度还是示例数据，用示例的日期）
   myCardIds: string[];
-  today: string;
+  today: string; // 手动补录默认记在这天
 }
 
-// 交易页：上面是已报名活动的进度（横向滑动），下面是交易记录
-export default function TransactionsBoard({ progress, initialTransactions, myCardIds, today }: Props) {
-  const [transactions, setTransactions] = useState(initialTransactions);
+type Loaded = { transactions: TransactionRecord[]; demo: boolean };
+
+async function fetchTransactions(): Promise<Loaded> {
+  const res = await fetch("/api/transactions", { cache: "no-store" });
+  if (!res.ok) throw new Error(String(res.status));
+  return (await res.json()) as Loaded;
+}
+
+async function post(url: string, body: unknown): Promise<string | null> {
+  try {
+    const res = await fetch(url, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const data = (await res.json().catch(() => ({}))) as { error?: string };
+    return res.ok ? null : (data.error ?? "没保存上，再试一次");
+  } catch {
+    return "连不上服务器，再试一次";
+  }
+}
+
+// 交易页：上面是已报名活动的进度（横向滑动），下面是交易记录。
+// 交易记录从 /api/transactions 读（M4 第 2 小步）：快捷指令自动记的、手动补录的；一条都没有时显示示例
+export default function TransactionsBoard({
+  progress,
+  progressToday,
+  myCardIds,
+  today,
+}: Props) {
+  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [version, setVersion] = useState(0); // 改了数据就加一，重新读一次
   // 只看已报名的活动；没报名的在卡包页处理，这里不展示
   const enrolled = progress.filter((item) => item.enrolled);
+
+  useEffect(() => {
+    let alive = true;
+    fetchTransactions()
+      .then((data) => alive && (setLoaded(data), setLoadError(false)))
+      .catch(() => alive && setLoadError(true));
+    return () => {
+      alive = false;
+    };
+  }, [version]);
+
+  async function addManual(values: ManualValues) {
+    const error = await post("/api/transactions", values);
+    if (!error) {
+      setAdding(false);
+      setVersion((v) => v + 1);
+    }
+    return error;
+  }
+
+  async function chooseCard(id: string, cardId: string) {
+    const error = await post(
+      `/api/transactions/${encodeURIComponent(id)}/card`,
+      { cardId },
+    );
+    if (!error) setVersion((v) => v + 1);
+    return error;
+  }
 
   return (
     <>
@@ -31,11 +89,14 @@ export default function TransactionsBoard({ progress, initialTransactions, myCar
           // pb-3 给卡片阴影留空间，-mb-3 再把这段空间抵消掉，分区间距保持统一
           <ul className="-mx-5 -mb-3 flex snap-x snap-mandatory scroll-px-5 items-stretch gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {enrolled.map((item) => (
-              <ProgressCard key={item.id} item={item} today={today} />
+              <ProgressCard key={item.id} item={item} today={progressToday} />
             ))}
           </ul>
         ) : (
-          <Link href="/cards" className="surface block px-4 py-5 text-center text-sm text-slate-500">
+          <Link
+            href="/cards"
+            className="surface block px-4 py-5 text-center text-sm text-slate-500"
+          >
             还没有报名的活动，去卡包看看 ›
           </Link>
         )}
@@ -60,14 +121,29 @@ export default function TransactionsBoard({ progress, initialTransactions, myCar
           <ManualEntryForm
             cardIds={myCardIds}
             today={today}
-            onAdd={(tx) => {
-              setTransactions((prev) => [tx, ...prev]);
-              setAdding(false);
-            }}
+            onSubmit={addManual}
             onCancel={() => setAdding(false)}
           />
         )}
-        <TransactionList items={transactions} />
+        {loaded?.demo && (
+          <p className="mb-3 px-1 text-xs text-slate-500">
+            <span className="mr-1.5 rounded-full bg-slate-200 px-1.5 py-0.5 text-[11px] text-slate-600">
+              示例
+            </span>
+            还没有真实记录。装好快捷指令后，用 Apple Pay 付款会自动记在这里。
+          </p>
+        )}
+        {loaded ? (
+          <TransactionList
+            items={loaded.transactions}
+            myCardIds={myCardIds}
+            onChooseCard={loaded.demo ? undefined : chooseCard}
+          />
+        ) : (
+          <div className="surface px-4 py-5 text-center text-sm text-slate-400">
+            {loadError ? "交易记录没读到，刷新试试" : "正在读取交易记录…"}
+          </div>
+        )}
       </section>
     </>
   );

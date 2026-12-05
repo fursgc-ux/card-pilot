@@ -17,7 +17,8 @@
     "probe:search": "tsx scripts/probe-search.ts",
     "eval:chat": "tsx scripts/eval-chat.ts",
     "mcp": "tsx scripts/mcp-server.ts",
-    "try:mcp": "tsx scripts/try-mcp.ts"
+    "try:mcp": "tsx scripts/try-mcp.ts",
+    "try:ingest": "tsx scripts/try-ingest.ts"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.91",

@@ -1,7 +1,15 @@
+"use client";
+
+import { useState } from "react";
 import { faceOf } from "@/data/mock/card-faces";
 import { cardById } from "@/lib/cards";
 import { formatMoney } from "@/lib/money";
-import type { CashbackKind, TransactionRecord, TransactionSource, TransactionStatus } from "@/lib/types";
+import type {
+  CashbackKind,
+  TransactionRecord,
+  TransactionSource,
+  TransactionStatus,
+} from "@/lib/types";
 import CardThumb from "../cards/CardThumb";
 
 const SOURCE_LABEL: Record<TransactionSource, string> = {
@@ -32,33 +40,122 @@ const CASHBACK_STYLE: Record<CashbackKind, string> = {
 
 interface Props {
   items: TransactionRecord[];
+  myCardIds: string[];
+  // 给认不出卡的交易选卡；返回错误提示，成功时返回 null。示例数据不给选
+  onChooseCard?: (id: string, cardId: string) => Promise<string | null>;
+}
+
+// 自动记账认不出是哪张卡时，在这一行里选一次；同一个钱包卡名以后自动认
+function ChooseCard({
+  tx,
+  myCardIds,
+  onChoose,
+}: {
+  tx: TransactionRecord;
+  myCardIds: string[];
+  onChoose: (id: string, cardId: string) => Promise<string | null>;
+}) {
+  const [cardId, setCardId] = useState(myCardIds[0] ?? "");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function save() {
+    setSaving(true);
+    setError(await onChoose(tx.id, cardId));
+    setSaving(false);
+  }
+
+  return (
+    <div className="mt-2 space-y-1.5">
+      <p className="text-xs text-red-600">
+        没认出是哪张卡{tx.cardLabel ? `（钱包里叫"${tx.cardLabel}"）` : ""}
+        ，选一次以后就记住了
+      </p>
+      <div className="flex gap-2">
+        <select
+          value={cardId}
+          onChange={(e) => setCardId(e.target.value)}
+          className="h-10 min-w-0 flex-1 rounded-full bg-slate-100 px-3.5 text-sm outline-none"
+        >
+          {myCardIds.map((id) => (
+            <option key={id} value={id}>
+              {cardById(id)?.short} {cardById(id)?.name ?? id}
+            </option>
+          ))}
+        </select>
+        <button
+          type="button"
+          onClick={save}
+          disabled={saving || !cardId}
+          className="h-10 shrink-0 rounded-full bg-slate-900 px-4 text-sm font-medium text-white disabled:opacity-40"
+        >
+          {saving ? "保存中" : "就是这张"}
+        </button>
+      </div>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
 }
 
 // 交易列表：左边小卡面告诉你是哪张卡刷的，右边是金额和状态
-export default function TransactionList({ items }: Props) {
+export default function TransactionList({
+  items,
+  myCardIds,
+  onChooseCard,
+}: Props) {
+  if (!items.length)
+    return (
+      <div className="surface px-4 py-5 text-center text-sm text-slate-400">
+        还没有交易
+      </div>
+    );
   return (
     <ul className="surface divide-y divide-slate-100 px-4">
       {items.map((tx) => {
-        const card = cardById(tx.cardId);
+        const card = tx.cardId ? cardById(tx.cardId) : undefined;
         return (
           <li key={tx.id} className="flex gap-3 py-3.5">
             <div className="pt-0.5">
-              <CardThumb face={faceOf(tx.cardId)} network={card?.network ?? ""} />
+              <CardThumb
+                face={faceOf(tx.cardId ?? "")}
+                network={card?.network ?? ""}
+              />
             </div>
             <div className="min-w-0 flex-1">
               <div className="flex items-baseline justify-between gap-2">
-                <p className="truncate text-sm font-medium text-slate-900">{tx.merchant}</p>
-                <p className="shrink-0 text-sm font-semibold tabular-nums">{formatMoney(tx.spend)}</p>
+                <p className="truncate text-sm font-medium text-slate-900">
+                  {tx.merchant}
+                </p>
+                <p className="shrink-0 text-sm font-semibold tabular-nums">
+                  {tx.refund ? "−" : ""}
+                  {formatMoney(tx.spend)}
+                </p>
               </div>
               <div className="mt-0.5 flex items-center justify-between gap-2">
                 <p className="truncate text-xs text-slate-500">
-                  {card?.short} · {tx.date} · {SOURCE_LABEL[tx.source]}
+                  {card ? `${card.short} · ` : ""}
+                  {tx.date}
+                  {tx.time ? ` ${tx.time}` : ""} · {SOURCE_LABEL[tx.source]}
                 </p>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${STATUS_STYLE[tx.status]}`}>
+                <span
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${STATUS_STYLE[tx.status]}`}
+                >
                   {STATUS_LABEL[tx.status]}
                 </span>
               </div>
-              <p className={`mt-1 text-xs ${CASHBACK_STYLE[tx.cashbackKind]}`}>{tx.cashbackNote}</p>
+              {!tx.cardId && onChooseCard ? (
+                <ChooseCard
+                  tx={tx}
+                  myCardIds={myCardIds}
+                  onChoose={onChooseCard}
+                />
+              ) : (
+                <p
+                  className={`mt-1 text-xs ${CASHBACK_STYLE[tx.cashbackKind]}`}
+                >
+                  {tx.cashbackNote}
+                </p>
+              )}
             </div>
           </li>
         );

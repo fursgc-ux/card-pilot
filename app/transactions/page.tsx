@@ -2,9 +2,12 @@ import Link from "next/link";
 import PageHeader from "@/components/PageHeader";
 import TransactionsBoard from "@/components/transactions/TransactionsBoard";
 import { initialSelectedCardIds } from "@/data/mock/cards";
-import { MOCK_TODAY, progressItems, transactions } from "@/data/mock/transactions";
+import { MOCK_TODAY, progressItems } from "@/data/mock/transactions";
+import { cachedToday } from "@/lib/today";
 
-export default function TransactionsPage() {
+export default async function TransactionsPage() {
+  // 手动补录默认记在今天；活动进度还是示例数据，按示例的日期算剩几天
+  const today = await cachedToday();
   return (
     <main className="flex flex-1 flex-col gap-6">
       <PageHeader
@@ -32,11 +35,12 @@ export default function TransactionsPage() {
           </Link>
         }
       />
+      {/* 活动进度还是示例数据，第 4 小步（进度联动）换成从交易算出来的；交易记录已经读真实的（第 2 小步） */}
       <TransactionsBoard
         progress={progressItems}
-        initialTransactions={transactions}
+        progressToday={MOCK_TODAY}
         myCardIds={initialSelectedCardIds}
-        today={MOCK_TODAY}
+        today={today}
       />
     </main>
   );
