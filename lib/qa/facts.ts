@@ -120,8 +120,14 @@ export function progressFacts(
         amount: Math.max(0, cap.amount.amount - used.amount),
         currency: cap.amount.currency,
       };
+      // 已返里还没确认的部分（M4 第 4 小步：待确认的交易也算进已用额度，单独说出来）
+      const pending = usage?.pendingEarned?.[cap.per];
+      const pendingText =
+        pending && pending.amount > 0
+          ? `（其中 ${formatMoney(sameCurrency(pending, cap.amount, fx))} 的交易还在等银行短信确认）`
+          : "";
       facts.push(
-        `${who}${CURRENT[cap.per]}最多返 ${formatMoney(cap.amount)}，已返 ${formatMoney(used)}，` +
+        `${who}${CURRENT[cap.per]}最多返 ${formatMoney(cap.amount)}，已返 ${formatMoney(used)}${pendingText}，` +
           (left.amount > 0 ? `还剩 ${formatMoney(left)}` : "额度已用完"),
       );
     }

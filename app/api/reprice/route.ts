@@ -2,10 +2,6 @@
 // 比价卡上"价格不对？改一下"：用户填了实际价格，用固定流程马上重算这一家，不调模型、不联网。
 // 请求体 { "quote": { 商户、商品、币种、线上线下… }, "amount": 279 }，返回 { "row": 比价卡的一行 }。
 
-import {
-  initialEnrolledCampaignIds,
-  initialSelectedCardIds,
-} from "@/data/mock/cards";
 import { toRow } from "@/lib/agent/build";
 import { priceQuote } from "@/lib/agent/quote";
 import { quoteInput, toPriceQuote } from "@/lib/agent/schema";
@@ -14,6 +10,7 @@ import { appToday } from "@/lib/dates";
 import { fxFor } from "@/lib/fx-cache";
 import { merchantNotes } from "@/lib/merchants";
 import { minorPerMajor } from "@/lib/money";
+import { ownerUserState } from "@/lib/transactions/owner";
 
 export async function POST(request: Request) {
   const body = (await request.json().catch(() => null)) as {
@@ -41,14 +38,12 @@ export async function POST(request: Request) {
 
   const date = appToday();
   const library = { cards, campaigns, merchantNotes };
+  const fx = await fxFor(date);
+  // 已用额度和对话一样从交易记录算（M4 第 4 小步）
   const result = priceQuote(toPriceQuote(parsed.data), {
-    user: {
-      cardIds: initialSelectedCardIds,
-      enrolledCampaignIds: initialEnrolledCampaignIds,
-      usage: {},
-    },
+    user: await ownerUserState(date, fx),
     library,
-    fx: await fxFor(date),
+    fx,
     date,
   });
   return Response.json({

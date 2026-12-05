@@ -3,12 +3,13 @@
 // 隐私：只存卡在钱包里的名字（可能带尾号），不存卡号；不存位置；验证码短信根本不会进来。
 
 import type { Money } from "../money";
+import type { MerchantCategory } from "../recommend/types";
 import type { TransactionSource, TransactionStatus } from "../types";
 
 // 来源：Apple Pay 快捷指令 / 银行短信 / 手动补录。
 // 状态：待确认（只有一边的记录，比如只有 Apple Pay）→ 已确认（Apple Pay 和短信对上了，或用户自己补录、确认过）→ 已核对（和账单核对过，M5）
 export type { TransactionSource, TransactionStatus };
-// 退款要从原交易所在活动的已刷金额里扣回（PRD F4，第 4 小步做）
+// 退款要从原交易所在活动的已刷、已返里扣回（PRD F4，第 4 小步，lib/transactions/progress.ts）
 export type TransactionKind = "purchase" | "refund";
 
 export interface TransactionEvent {
@@ -29,8 +30,18 @@ export interface Transaction {
   source: TransactionSource; // 最先报这笔的来源
   // 哪些来源报过这笔（第 3 小步）：Apple Pay 和短信对上之后两个都在。老记录没有这一项，按 [source] 算
   seenBy?: TransactionSource[];
-  // 银行短信里读到的（第 3 小步）：卡尾号、预授权（金额以最终入账为准）、是不是模型读的（规则认不出时的兜底）
-  sms?: { bank: string; tail: string; preauth: boolean; byModel: boolean };
+  // 银行短信里读到的（第 3 小步）：卡尾号、预授权（金额以最终入账为准）、是不是模型读的（规则认不出时的兜底）、
+  // 短信写了"网上支付"之类（第 4 小步，算活动时按网上付）
+  sms?: {
+    bank: string;
+    tail: string;
+    preauth: boolean;
+    byModel: boolean;
+    online?: boolean;
+  };
+  // 商户不在常见商户表里时，模型猜的类别（第 4 小步，项目主人选的）。记下是给哪个商户名猜的：
+  // 商户名后来变了（短信先到、Apple Pay 后到会换成 Apple Pay 的名字），就重新判断。null 表示模型也说不准
+  categoryGuess?: { merchant: string; category: MerchantCategory | null };
   status: TransactionStatus;
   history: TransactionEvent[]; // 状态什么时候、因为什么变的（出错时能查）
 }

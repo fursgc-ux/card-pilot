@@ -1,14 +1,28 @@
-// 交易页的数据：GET /api/transactions 列出记录；POST /api/transactions 手动补录一笔（M4 第 2 小步）。
-// 一条真实记录都没有时，GET 交回示例交易并标 demo: true。
+// 交易页的数据：GET /api/transactions 列出记录和活动进度；POST /api/transactions 手动补录一笔（M4 第 2 小步）。
+// 一条真实记录都没有时，GET 交回示例交易和示例进度，并标 demo: true。
+// 每笔返多少、活动进度，都是每次从交易记录现算的（第 4 小步，lib/transactions/progress.ts）。
 // 现在只在本机用，没有登录；第 6 小步部署时整个网站加访问口令。
 
 import { appToday } from "@/lib/dates";
-import { ownerCards, ownerId } from "@/lib/transactions/owner";
+import { fxFor } from "@/lib/fx-cache";
+import { deepseekCategoryGuesser } from "@/lib/transactions/category-model";
+import {
+  ownerCards,
+  ownerId,
+  ownerProgressContext,
+} from "@/lib/transactions/owner";
 import { addManual, listForPage } from "@/lib/transactions/service";
 import { defaultStore } from "@/lib/transactions/store";
 
 export async function GET() {
-  return Response.json(await listForPage(defaultStore(), ownerId));
+  const today = appToday();
+  return Response.json(
+    await listForPage(
+      defaultStore(),
+      ownerId,
+      ownerProgressContext(today, await fxFor(today)),
+    ),
+  );
 }
 
 export async function POST(request: Request) {
@@ -32,6 +46,7 @@ export async function POST(request: Request) {
     appToday(),
     new Date(),
     () => crypto.randomUUID(),
+    deepseekCategoryGuesser,
   );
   return Response.json(result, { status: result.ok ? 201 : 400 });
 }

@@ -31,9 +31,11 @@ const STATUS_STYLE: Record<TransactionStatus, string> = {
   reconciled: "bg-emerald-50 text-emerald-700",
 };
 
+// 绿色＝返现，红色＝没报名，灰色＝没有或还不确定（界面规范第 8 节的颜色含义）
 const CASHBACK_STYLE: Record<CashbackKind, string> = {
   expected: "text-emerald-600",
   received: "text-emerald-600",
+  missed: "text-red-600",
   none: "text-slate-400",
   unknown: "text-slate-400",
 };

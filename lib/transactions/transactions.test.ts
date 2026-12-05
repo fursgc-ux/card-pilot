@@ -10,11 +10,13 @@ import { matchCard } from "./card-match";
 import { handleApplePay, tokenOk } from "./http";
 import { ingestApplePay, type ApplePayInput } from "./ingest";
 import { localDateTime, parseAmount } from "./parse";
+import { ownerProgressContext } from "./owner";
 import { addManual, chooseCard, listForPage } from "./service";
 import { MemoryTransactionStore } from "./store";
 
 const userCards = cards.filter((c) => initialSelectedCardIds.includes(c.id));
 const TOKEN = "t".repeat(40);
+const ctx = ownerProgressContext("2026-12-05", fallbackFx);
 
 function deps(store = new MemoryTransactionStore()) {
   let n = 0;
@@ -242,10 +244,11 @@ describe("接口外壳", () => {
 describe("交易页（第 2 小步）", () => {
   test("一条真实记录都没有：给示例并标 demo；有了就只给真实的，新的在前", async () => {
     const store = new MemoryTransactionStore();
-    const empty = await listForPage(store, "owner");
+    const empty = await listForPage(store, "owner", ctx);
     assert.equal(empty.demo, true);
     assert.ok(empty.transactions.length > 0);
-    assert.equal((await listForPage(null, "owner")).demo, true);
+    assert.ok(empty.progress.length > 0);
+    assert.equal((await listForPage(null, "owner", ctx)).demo, true);
 
     const d = deps(store);
     await ingestApplePay(coles, d);
@@ -253,13 +256,15 @@ describe("交易页（第 2 小步）", () => {
       { ...coles, merchant: "Lune", time: "2026-12-05T21:00:00+11:00" },
       d,
     );
-    const real = await listForPage(store, "owner");
+    const real = await listForPage(store, "owner", ctx);
     assert.equal(real.demo, false);
+    assert.equal(real.progressToday, "2026-12-05");
     assert.deepEqual(
       real.transactions.map((t) => t.merchant),
       ["Lune", "Coles"],
     );
-    assert.equal(real.transactions[0].cashbackNote, "返现待计算");
+    // 返现从第 4 小步起由规则引擎算：Coles 是超市，建行 5% + 1%
+    assert.match(real.transactions[1].cashbackNote, /^预计返 ¥/);
   });
 
   test("选卡：这一笔和同一个钱包卡名的其他笔一起填上，记住卡名，下次自动认", async () => {

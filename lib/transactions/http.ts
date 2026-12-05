@@ -6,6 +6,7 @@
 // 没配口令时接口直接关着，不会"没口令也能写"。比对用固定时长的比较，免得靠响应快慢一位一位猜出口令。
 
 import { createHash, timingSafeEqual } from "node:crypto";
+import { fillCategory, type CategoryGuesser } from "./category";
 import { ingestApplePay, type ApplePayInput, type IngestDeps } from "./ingest";
 import { ingestSms, type SmsDeps, type SmsInput } from "./ingest-sms";
 import type { TransactionStore } from "./store";
@@ -27,6 +28,8 @@ export function tokenOk(header: string | null, expected: string): boolean {
 type Guarded<D> = Omit<D, "store"> & {
   store: TransactionStore | null;
   token: string | undefined;
+  // 记好以后补商户类别（第 4 小步）：表里没有的交给模型猜。不传就不猜（测试）
+  guessCategory?: CategoryGuesser;
 };
 
 // 口令、存储、请求体：三样都没问题才交回解析好的 JSON；有问题直接交回该回的 HTTP 回复
@@ -85,7 +88,9 @@ export async function handleApplePay(
     `[ingest] apple_pay ${result.ok ? (result.duplicate ? "duplicate" : "added") : "rejected"}`,
   );
   if (!result.ok) return json(400, { ok: false, error: result.error });
-  const t = result.transaction;
+  const t = result.duplicate
+    ? result.transaction
+    : await fillCategory(checked.store, result.transaction, deps.guessCategory);
   return json(result.duplicate ? 200 : 201, {
     ok: true,
     duplicate: result.duplicate,
@@ -117,6 +122,11 @@ export async function handleSms(
       reason: result.reason,
       message: result.error,
     });
+  if (
+    result.transaction &&
+    (result.outcome === "added" || result.outcome === "matched")
+  )
+    await fillCategory(checked.store, result.transaction, deps.guessCategory);
   return json(result.outcome === "added" ? 201 : 200, {
     ok: true,
     outcome: result.outcome,

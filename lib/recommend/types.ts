@@ -36,10 +36,12 @@ export interface SpendQuery {
 export type CapPer = CampaignRecord["caps"][number]["per"];
 export type SpendPeriod = "月" | "季" | "活动期";
 
-// 某个活动在当前周期里已经用掉多少（以后从交易记录算出来，现在先手填）
+// 某个活动在当前周期里已经用掉多少：从交易记录算出来（M4 第 4 小步，lib/transactions/progress.ts），评测里手填
 export interface CampaignUsage {
-  earned?: Partial<Record<CapPer, Money>>; // 本周、本月、本年……已经返了多少
+  earned?: Partial<Record<CapPer, Money>>; // 本周、本月、本年……已经返了多少（含待确认）
   spent?: Partial<Record<SpendPeriod, Money>>; // 本月、本季……已经刷了多少，用于累计门槛
+  // earned 里还没确认的部分（只有 Apple Pay、短信还没到，或预授权）。引擎不用它，只用来告诉用户"其中多少还没确认"
+  pendingEarned?: Partial<Record<CapPer, Money>>;
 }
 
 // 用户自己的情况：有哪些卡、报名了哪些活动、各活动用了多少额度

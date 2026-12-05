@@ -52,11 +52,21 @@ export interface CampaignProgress {
   earned: Money; // 已返（预计 + 已核对）
   cap?: Money; // 周期上限，不设上限的活动没有这个字段
   endDate: string;
+  // 从真实交易算的进度才有这几项（M4 第 4 小步，lib/transactions/progress.ts）；示例数据没有，页面照旧显示
+  periodLabel?: string; // 上面的已刷、已返是哪个周期的："本月""活动期内"
+  capLabel?: string; // "每月上限"
+  pending?: Money; // 已返里还没确认的部分
+  enrollUnconfirmed?: boolean; // 要不要报名官方没写清楚，按不用报名算
 }
 
 // 这笔交易的返现属于哪种情况，决定页面上用什么颜色显示
-// expected 预计会返 / received 已到账 / none 没有返现 / unknown 还没算出来
-export type CashbackKind = "expected" | "received" | "none" | "unknown";
+// expected 预计会返 / received 已到账 / missed 没报名所以没返（红色）/ none 没有返现 / unknown 还没算出来
+export type CashbackKind =
+  | "expected"
+  | "received"
+  | "missed"
+  | "none"
+  | "unknown";
 
 export type TransactionSource = "apple_pay" | "sms" | "manual";
 export type TransactionStatus = "pending" | "confirmed" | "reconciled";

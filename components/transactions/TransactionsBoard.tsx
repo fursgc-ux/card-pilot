@@ -9,13 +9,18 @@ import TransactionList from "./TransactionList";
 import SectionTitle from "@/components/SectionTitle";
 
 interface Props {
-  progress: CampaignProgress[];
-  progressToday: string; // 活动进度按哪天算剩几天（进度还是示例数据，用示例的日期）
   myCardIds: string[];
   today: string; // 手动补录默认记在这天
 }
 
-type Loaded = { transactions: TransactionRecord[]; demo: boolean };
+// 交易和活动进度一起从 /api/transactions 读：进度是从交易算出来的（M4 第 4 小步），选了卡、补录了一笔，两边一起更新。
+// progressToday：进度卡片按哪天算"还剩几天"（示例数据用示例的日期）
+type Loaded = {
+  transactions: TransactionRecord[];
+  progress: CampaignProgress[];
+  progressToday: string;
+  demo: boolean;
+};
 
 async function fetchTransactions(): Promise<Loaded> {
   const res = await fetch("/api/transactions", { cache: "no-store" });
@@ -39,18 +44,13 @@ async function post(url: string, body: unknown): Promise<string | null> {
 
 // 交易页：上面是已报名活动的进度（横向滑动），下面是交易记录。
 // 交易记录从 /api/transactions 读（M4 第 2 小步）：快捷指令自动记的、手动补录的；一条都没有时显示示例
-export default function TransactionsBoard({
-  progress,
-  progressToday,
-  myCardIds,
-  today,
-}: Props) {
+export default function TransactionsBoard({ myCardIds, today }: Props) {
   const [loaded, setLoaded] = useState<Loaded | null>(null);
   const [loadError, setLoadError] = useState(false);
   const [adding, setAdding] = useState(false);
   const [version, setVersion] = useState(0); // 改了数据就加一，重新读一次
-  // 只看已报名的活动；没报名的在卡包页处理，这里不展示
-  const enrolled = progress.filter((item) => item.enrolled);
+  // 只看参加着的活动；没报名的在卡包页处理，这里不展示
+  const enrolled = (loaded?.progress ?? []).filter((item) => item.enrolled);
 
   useEffect(() => {
     let alive = true;
@@ -84,12 +84,20 @@ export default function TransactionsBoard({
     <>
       <section>
         <SectionTitle title="活动进度" count={enrolled.length} />
-        {enrolled.length > 0 ? (
+        {!loaded ? (
+          <div className="surface px-4 py-5 text-center text-sm text-slate-400">
+            {loadError ? "活动进度没读到，刷新试试" : "正在算活动进度…"}
+          </div>
+        ) : enrolled.length > 0 ? (
           // 横向滑动的卡片：左右贴到屏幕边缘，后面的卡露出一截，提示还能往右滑。
           // pb-3 给卡片阴影留空间，-mb-3 再把这段空间抵消掉，分区间距保持统一
           <ul className="-mx-5 -mb-3 flex snap-x snap-mandatory scroll-px-5 items-stretch gap-3 overflow-x-auto px-5 pb-3 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
             {enrolled.map((item) => (
-              <ProgressCard key={item.id} item={item} today={progressToday} />
+              <ProgressCard
+                key={item.id}
+                item={item}
+                today={loaded.progressToday}
+              />
             ))}
           </ul>
         ) : (

@@ -47,6 +47,7 @@ export type SmsResult =
   | { ok: false; reason: string; error: string };
 
 const DUPLICATE_MINUTES = 2;
+const ONLINE = /网上支付|网上消费|网络支付|在线支付/;
 const minutesOf = (time: string | null) =>
   time ? Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5)) : null;
 
@@ -137,6 +138,8 @@ export async function ingestSms(
     tail: parsed.tail,
     preauth,
     byModel: parsed.byModel,
+    // 短信写了网上支付：算活动时按网上付（第 4 小步）。只记这一个是或否，原文照样不存
+    ...(ONLINE.test(text) ? { online: true } : {}),
   };
   const how = parsed.byModel ? "（规则认不出，模型读的）" : "";
 

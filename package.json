@@ -19,7 +19,8 @@
     "mcp": "tsx scripts/mcp-server.ts",
     "try:mcp": "tsx scripts/try-mcp.ts",
     "try:ingest": "tsx scripts/try-ingest.ts",
-    "try:sms": "tsx scripts/try-sms.ts"
+    "try:sms": "tsx scripts/try-sms.ts",
+    "try:progress": "tsx scripts/try-progress.ts"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.91",

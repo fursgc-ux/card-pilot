@@ -1,19 +1,32 @@
 // 交易页用到的几件事（M4 第 2 小步）：列出记录、给认不出的卡选卡、手动补录。
 // 和存储无关：传进来哪个存储就用哪个，测试用内存存储，本机用文件，第 6 小步换 Supabase。
 
-import { transactions as demoTransactions } from "../../data/mock/transactions";
+import {
+  MOCK_TODAY,
+  progressItems as demoProgress,
+  transactions as demoTransactions,
+} from "../../data/mock/transactions";
 import type { CardRecord } from "../card-schema";
 import { CURRENCIES, minorPerMajor, type Currency } from "../money";
-import type { TransactionRecord } from "../types";
+import type { UserState } from "../recommend/types";
+import type { CampaignProgress, TransactionRecord } from "../types";
 import { screenInput } from "../understand/guard";
 import { labelKey } from "./card-match";
+import { fillCategory, type CategoryGuesser } from "./category";
+import {
+  computeProgress,
+  type ProgressInput,
+  type TxnCashback,
+} from "./progress";
 import type { TransactionStore } from "./store";
 import { seenBy, type Transaction } from "./types";
 
-// 返现要等第 4 小步（进度联动）用规则引擎算，这之前先这么写
-const CASHBACK_LATER = "返现待计算";
+const NOT_COUNTED: TxnCashback = { kind: "unknown", note: "返现还没算" };
 
-export function toRecord(tx: Transaction): TransactionRecord {
+export function toRecord(
+  tx: Transaction,
+  cashback: TxnCashback = NOT_COUNTED,
+): TransactionRecord {
   return {
     id: tx.id,
     date: tx.localDate,
@@ -26,8 +39,8 @@ export function toRecord(tx: Transaction): TransactionRecord {
     source: tx.source,
     sources: seenBy(tx),
     status: tx.status,
-    cashbackKind: "unknown",
-    cashbackNote: tx.kind === "refund" ? "退款，进度里会扣回" : CASHBACK_LATER,
+    cashbackKind: cashback.kind,
+    cashbackNote: cashback.note,
   };
 }
 
@@ -36,18 +49,51 @@ const newestFirst = (a: Transaction, b: Transaction) =>
     `${a.localDate} ${a.localTime ?? ""}`,
   ) || b.history[0].at.localeCompare(a.history[0].at);
 
+export interface PageData {
+  transactions: TransactionRecord[];
+  progress: CampaignProgress[];
+  progressToday: string; // 进度卡片按哪天算"还剩几天"
+  demo: boolean;
+}
+
+export type ProgressContext = Omit<ProgressInput, "transactions">;
+
 // 一条真实记录都没有时给示例（项目主人定，2026-12-05）：演示时页面不空；
-// 有了第一笔真实记录就只显示真实的，两者不混在一起
+// 有了第一笔真实记录就只显示真实的，交易和进度都从真实记录算（第 4 小步），两者不混在一起
 export async function listForPage(
   store: TransactionStore | null,
   userId: string,
-): Promise<{ transactions: TransactionRecord[]; demo: boolean }> {
+  ctx: ProgressContext,
+): Promise<PageData> {
   const real = store ? await store.list(userId) : [];
-  if (!real.length) return { transactions: demoTransactions, demo: true };
+  if (!real.length)
+    return {
+      transactions: demoTransactions,
+      progress: demoProgress,
+      progressToday: MOCK_TODAY,
+      demo: true,
+    };
+  const { perTxn, progress } = computeProgress({ ...ctx, transactions: real });
   return {
-    transactions: [...real].sort(newestFirst).map(toRecord),
+    transactions: [...real]
+      .sort(newestFirst)
+      .map((tx) => toRecord(tx, perTxn[tx.id])),
+    progress,
+    progressToday: ctx.today,
     demo: false,
   };
+}
+
+// 规则引擎和对话里"查进度"要用的已用额度：从真实记录算；没有记录（或线上还没接数据库）就按都没用算
+export async function usageFor(
+  store: TransactionStore | null,
+  userId: string,
+  ctx: ProgressContext,
+): Promise<UserState["usage"]> {
+  const real = store ? await store.list(userId) : [];
+  return real.length
+    ? computeProgress({ ...ctx, transactions: real }).usage
+    : {};
 }
 
 export type ActionResult = { ok: true } | { ok: false; error: string };
@@ -94,7 +140,8 @@ export interface ManualInput {
   date?: unknown; // YYYY-MM-DD
 }
 
-// 手动补录：刷实体卡、或者自动记账漏掉的。用户自己填的，直接算已确认
+// 手动补录：刷实体卡、或者自动记账漏掉的。用户自己填的，直接算已确认。
+// 算返现时按刷实体卡算（表单里没问付款方式）；商户不在常见商户表里的，存好以后让模型猜类别（第 4 小步）
 export async function addManual(
   store: TransactionStore,
   userId: string,
@@ -103,6 +150,7 @@ export async function addManual(
   today: string,
   now: Date,
   newId: () => string,
+  guess?: CategoryGuesser,
 ): Promise<ActionResult> {
   const merchant =
     typeof input.merchant === "string" ? input.merchant.trim() : "";
@@ -125,7 +173,7 @@ export async function addManual(
       ? input.date
       : today;
 
-  await store.add({
+  const tx: Transaction = {
     id: newId(),
     userId,
     cardId: card.id,
@@ -141,6 +189,8 @@ export async function addManual(
     source: "manual",
     status: "confirmed",
     history: [{ at: now.toISOString(), what: "用户手动补录" }],
-  });
+  };
+  await store.add(tx);
+  await fillCategory(store, tx, guess);
   return { ok: true };
 }

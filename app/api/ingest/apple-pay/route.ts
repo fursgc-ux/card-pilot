@@ -5,6 +5,7 @@
 // 银行短信先到了的，这里会和那条短信合成一笔（第 3 小步）。
 
 import { fallbackFx } from "@/lib/fx";
+import { deepseekCategoryGuesser } from "@/lib/transactions/category-model";
 import { handleApplePay } from "@/lib/transactions/http";
 import { ownerCards, ownerId } from "@/lib/transactions/owner";
 import { defaultStore } from "@/lib/transactions/store";
@@ -19,5 +20,7 @@ export async function POST(request: Request) {
     fx: fallbackFx,
     now: new Date(),
     newId: () => crypto.randomUUID(),
+    // 商户不在常见商户表里时，记好以后让模型猜类别（第 4 小步）
+    guessCategory: deepseekCategoryGuesser,
   });
 }

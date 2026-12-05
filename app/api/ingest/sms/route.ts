@@ -4,6 +4,7 @@
 // 服务器读完就丢掉原文；回复里的 message 是一句话，快捷指令可以直接弹通知显示。
 
 import { fallbackFx } from "@/lib/fx";
+import { deepseekCategoryGuesser } from "@/lib/transactions/category-model";
 import { handleSms } from "@/lib/transactions/http";
 import { ownerCards, ownerId } from "@/lib/transactions/owner";
 import { deepseekSmsReader } from "@/lib/transactions/sms-model";
@@ -19,6 +20,8 @@ export async function POST(request: Request) {
     fx: fallbackFx,
     now: new Date(),
     newId: () => crypto.randomUUID(),
+    // 商户不在常见商户表里时，记好以后让模型猜类别（第 4 小步）
+    guessCategory: deepseekCategoryGuesser,
     readSms: deepseekSmsReader,
   });
 }
