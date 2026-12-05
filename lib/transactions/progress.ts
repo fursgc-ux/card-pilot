@@ -7,7 +7,8 @@
 // 算每一笔时带上"这笔之前、同一周期已经用掉的额度"，每月封顶、累计门槛就能按真实顺序算对。
 // - 待确认的交易也算（项目主人定，2026-12-05）：剩余额度宁可算少，推荐时不会把快用完的额度当成还有；页面上单独标"含待确认"；
 // - 退款：找到原来那笔消费，按退款占的比例，把那笔算进的返现和已刷扣回（扣返现向上取整，宁可少算）；找不到就不扣，提示核对账单时再看；
-// - 商户类别：表里有的以表为准，表里没有的用模型猜的（category.ts）；说不准的，按类别认的活动先不算。
+// - 商户类别：表里有的以表为准，表里没有的用模型猜的（category.ts）；说不准的，按类别认的活动先不算；
+// - 对话里说的、还没和 Apple Pay 或短信对上的那笔（claims.ts）：不算，对上了或用户确认了再算（项目主人定）。
 // 全部是确定的代码计算，不调模型。
 
 import { campaignsForCard } from "../card-library";
@@ -27,6 +28,7 @@ import type {
 import type { CampaignProgress, CashbackKind } from "../types";
 import { labelKey } from "./card-match";
 import { categoryOf, type CategoryInfo } from "./category";
+import { openClaim } from "./claims";
 import { seenBy, type Transaction } from "./types";
 
 export interface ProgressInput {
@@ -42,6 +44,7 @@ export interface ProgressInput {
 export interface TxnCashback {
   kind: CashbackKind;
   note: string;
+  counted?: string[]; // 这笔算进了哪几个活动（usageKey，和进度卡片的 id 一样）；对话里说额度还剩多少时用
 }
 
 export interface ProgressResult {
@@ -197,8 +200,10 @@ function purchaseNote(
   rewards: RewardLine[],
   others: RewardLine[],
   info: CategoryInfo,
+  joined: (line: RewardLine) => boolean,
 ): TxnCashback {
-  const unsure = others.filter((l) => l.status === "可能适用");
+  // 类别说不准时只提参加着的活动：没报名的活动本来就拿不到，提了只是干扰
+  const unsure = others.filter((l) => l.status === "可能适用" && joined(l));
   let result: TxnCashback;
   if (rewards.length) {
     result = {
@@ -395,6 +400,13 @@ export function computeProgress(input: ProgressInput): ProgressResult {
   );
 
   for (const tx of sorted) {
+    if (openClaim(tx)) {
+      perTxn[tx.id] = {
+        kind: "unknown",
+        note: "对话里说刷了这笔，48 小时没等到 Apple Pay 或银行短信：是真的就选卡确认，记错了就删掉",
+      };
+      continue;
+    }
     const card = library.cards.find((c) => c.id === tx.cardId);
     if (!card || !input.cardIds.includes(card.id)) {
       perTxn[tx.id] = {
@@ -456,7 +468,10 @@ export function computeProgress(input: ProgressInput): ProgressResult {
         });
     entries.push(...made);
     done.push({ tx, made, refunded: 0 });
-    perTxn[tx.id] = purchaseNote(option.rewards, option.others, info);
+    perTxn[tx.id] = {
+      ...purchaseNote(option.rewards, option.others, info, joined),
+      counted: option.rewards.map(keyOf),
+    };
   }
 
   // 截至今天的进度：只显示参加着的活动（已报名、不用报名、要不要报名没写清楚的），

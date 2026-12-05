@@ -16,13 +16,19 @@ export {
 } from "./compare-prices";
 export { shoppingAsked, whereToBuyAsked } from "./shopping";
 export {
+  claimFacts,
   prepareSpend,
   RECOMMEND_CARD_DESCRIPTION,
   recommendCard,
   recommendCardInput,
   type RecommendCardInput,
 } from "./recommend-card";
-export type { ToolContext, ToolOutput } from "./types";
+export type {
+  NotePaid,
+  PaidRecord,
+  ToolContext,
+  ToolOutput,
+} from "./types";
 
 export const TOOL_NAMES = {
   recommendCard: "recommend_card",

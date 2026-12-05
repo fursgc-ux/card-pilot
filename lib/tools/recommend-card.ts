@@ -12,7 +12,7 @@ import { recommend } from "../recommend/engine";
 import { MERCHANT_CATEGORIES, type SpendQuery } from "../recommend/types";
 import { amountsSaid, channelSaid, merchantSaid } from "../understand/ground";
 import { shoppingAsked } from "./shopping";
-import type { ToolContext, ToolOutput } from "./types";
+import type { PaidRecord, ToolContext, ToolOutput } from "./types";
 
 export const recommendCardInput = z.object({
   merchant: z
@@ -161,6 +161,53 @@ export function prepareSpend(
   return { checks, money, channel, category, currency, region, query };
 }
 
+const PAID_NOTE =
+  "用户已经付过了：不要再推荐刷哪张卡，可以说下次付款前先问";
+
+// 今天已经有这笔记录了
+function paidFacts(hit: PaidRecord, ctx: ToolContext): string[] {
+  const amount = formatMoney(hit.amount);
+  if (hit.waiting)
+    return [
+      `这笔 ${amount} 用户之前在对话里说过，已经记下了，还在等 Apple Pay 或银行短信对上（最多等 48 小时），还没算进活动进度`,
+      PAID_NOTE,
+    ];
+  const card = ctx.library.cards.find((c) => c.id === hit.cardId);
+  return [
+    `这笔 ${amount} 已经${hit.auto ? "自动" : ""}记上了（${card?.name ?? "还没选是哪张卡"}，${hit.merchant}）`,
+    ...(hit.cashback ? [`这笔的返现：${hit.cashback}`] : []),
+    ...(hit.quota ?? []),
+    "返现和进度在交易页能看到",
+    PAID_NOTE,
+  ];
+}
+
+// 今天没找到这笔、替用户记下之后，按记没记上说
+export function claimFacts(
+  result: "noted" | "already" | "failed",
+  claim: NonNullable<ToolOutput["paidClaim"]>,
+): string[] {
+  const amount = formatMoney(claim.amount);
+  if (result === "already")
+    return [
+      `这笔 ${amount} 今天已经记下过了，还在等 Apple Pay 或银行短信对上`,
+      PAID_NOTE,
+    ];
+  if (result === "failed")
+    return [
+      `今天没看到这笔 ${amount} 的记账，也没能替用户记下来`,
+      "可以到交易页手动补录这笔",
+      PAID_NOTE,
+    ];
+  return [
+    `今天没看到这笔 ${amount} 的自动记账（快捷指令可能没触发，或者银行短信还没到）`,
+    `已经替用户记下了这笔${claim.merchant ? `（${claim.merchant}）` : ""}：48 小时内等 Apple Pay 或银行短信对上，对上了就合成一笔`,
+    '48 小时还没对上，交易页会出现一笔"待匹配"，到时选一下是哪张卡、确认，或者删掉',
+    "这笔还没算进活动进度：对上了或用户确认了再算",
+    PAID_NOTE,
+  ];
+}
+
 export function recommendCard(
   input: RecommendCardInput,
   ctx: ToolContext,
@@ -168,26 +215,26 @@ export function recommendCard(
   const { checks, money, channel, category, currency, region, query } =
     prepareSpend(input, ctx);
 
-  // 时态歧义（PRD F2，和旧流程 resolveTense 同一条规则）：用户说已经付了，
-  // 而且 10 分钟内有同币种、同金额的自动记账，就是那一笔，不再推荐刷哪张
-  const log = ctx.recentAutoLog;
-  if (
-    input.paid &&
-    log &&
-    log.minutesAgo <= 10 &&
-    money &&
-    money.currency === log.amount.currency &&
-    money.amount === log.amount.amount
-  ) {
-    const card = ctx.library.cards.find((c) => c.id === log.cardId);
-    return {
-      facts: [
-        `这笔 ${formatMoney(log.amount)} 已经自动记上了（${card?.name ?? "已记账的卡"}），返现进度在交易页能看到`,
-        "用户已经付过了：不要再推荐刷哪张卡，可以说下次付款前先问",
-      ],
-      checks,
-      card: null,
-    };
+  // 时态（PRD F2，M4 第 5 小步接上真实记录）：用户说已经付了——
+  // - 今天有同币种、同金额的记录：就是那一笔，说已经记上了、这笔返多少、额度还剩多少，不再推荐刷哪张；
+  // - 今天没有：交给对话层替用户记下（paidClaim），等 Apple Pay 或短信对上；
+  // - 没接交易存储（MCP、评测没给）：照旧当成付款前在问
+  if (input.paid && money) {
+    const hit = ctx.paidToday?.find(
+      (r) =>
+        r.amount.currency === money.currency && r.amount.amount === money.amount,
+    );
+    if (hit) return { facts: paidFacts(hit, ctx), checks, card: null };
+    if (ctx.notePaid)
+      return {
+        facts: [],
+        checks,
+        card: null,
+        paidClaim: {
+          amount: money,
+          ...(input.merchant ? { merchant: input.merchant } : {}),
+        },
+      };
   }
 
   // 缺金额或渠道：不猜，先给门店、网上分别的首选（B29），说清缺什么。

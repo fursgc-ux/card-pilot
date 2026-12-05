@@ -21,6 +21,7 @@ export async function GET() {
       defaultStore(),
       ownerId,
       ownerProgressContext(today, await fxFor(today)),
+      new Date(),
     ),
   );
 }

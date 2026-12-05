@@ -244,11 +244,11 @@ describe("接口外壳", () => {
 describe("交易页（第 2 小步）", () => {
   test("一条真实记录都没有：给示例并标 demo；有了就只给真实的，新的在前", async () => {
     const store = new MemoryTransactionStore();
-    const empty = await listForPage(store, "owner", ctx);
+    const empty = await listForPage(store, "owner", ctx, new Date());
     assert.equal(empty.demo, true);
     assert.ok(empty.transactions.length > 0);
     assert.ok(empty.progress.length > 0);
-    assert.equal((await listForPage(null, "owner", ctx)).demo, true);
+    assert.equal((await listForPage(null, "owner", ctx, new Date())).demo, true);
 
     const d = deps(store);
     await ingestApplePay(coles, d);
@@ -256,7 +256,7 @@ describe("交易页（第 2 小步）", () => {
       { ...coles, merchant: "Lune", time: "2026-12-05T21:00:00+11:00" },
       d,
     );
-    const real = await listForPage(store, "owner", ctx);
+    const real = await listForPage(store, "owner", ctx, new Date());
     assert.equal(real.demo, false);
     assert.equal(real.progressToday, "2026-12-05");
     assert.deepEqual(

@@ -28,12 +28,16 @@ async function fetchTransactions(): Promise<Loaded> {
   return (await res.json()) as Loaded;
 }
 
-async function post(url: string, body: unknown): Promise<string | null> {
+async function post(
+  url: string,
+  body: unknown,
+  method: "POST" | "DELETE" = "POST",
+): Promise<string | null> {
   try {
     const res = await fetch(url, {
-      method: "POST",
+      method,
       headers: { "content-type": "application/json" },
-      body: JSON.stringify(body),
+      body: method === "POST" ? JSON.stringify(body) : undefined,
     });
     const data = (await res.json().catch(() => ({}))) as { error?: string };
     return res.ok ? null : (data.error ?? "没保存上，再试一次");
@@ -75,6 +79,26 @@ export default function TransactionsBoard({ myCardIds, today }: Props) {
     const error = await post(
       `/api/transactions/${encodeURIComponent(id)}/card`,
       { cardId },
+    );
+    if (!error) setVersion((v) => v + 1);
+    return error;
+  }
+
+  // 待匹配的那笔：是真的就选卡确认，记错了就删掉（第 5 小步）
+  async function confirmClaim(id: string, cardId: string) {
+    const error = await post(
+      `/api/transactions/${encodeURIComponent(id)}/confirm`,
+      { cardId },
+    );
+    if (!error) setVersion((v) => v + 1);
+    return error;
+  }
+
+  async function deleteClaim(id: string) {
+    const error = await post(
+      `/api/transactions/${encodeURIComponent(id)}`,
+      null,
+      "DELETE",
     );
     if (!error) setVersion((v) => v + 1);
     return error;
@@ -146,6 +170,8 @@ export default function TransactionsBoard({ myCardIds, today }: Props) {
             items={loaded.transactions}
             myCardIds={myCardIds}
             onChooseCard={loaded.demo ? undefined : chooseCard}
+            onConfirmClaim={loaded.demo ? undefined : confirmClaim}
+            onDeleteClaim={loaded.demo ? undefined : deleteClaim}
           />
         ) : (
           <div className="surface px-4 py-5 text-center text-sm text-slate-400">

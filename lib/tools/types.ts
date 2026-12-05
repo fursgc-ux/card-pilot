@@ -14,12 +14,23 @@ import type { Library } from "../recommend/engine";
 import type { UserState } from "../recommend/types";
 import type { Answer } from "../types";
 
-// 最近一笔自动记账（PRD F2 时态歧义：用户说"刚刚刷了"，10 分钟内有同币种同金额的记账，才算已付款）
-export interface RecentAutoLog {
-  cardId: string;
+// 今天记过的一笔（PRD F2 时态：用户说"刚刚刷了 58"，今天有同币种同金额的记录，就是那一笔；M4 第 5 小步接上真实记录，
+// 项目主人定"当天都算"）。返现和额度是第 4 小步从交易记录算好的，模型只能照说
+export interface PaidRecord {
+  cardId: string | null;
   amount: Money;
-  minutesAgo: number;
+  merchant: string;
+  auto: boolean; // Apple Pay 或银行短信记的
+  waiting: boolean; // 只有对话里说过，还在等 Apple Pay 或短信对上（claims.ts）
+  cashback?: string; // 交易页上这笔的返现说明，如"预计返 ¥15.93"
+  quota?: string[]; // 这笔算进的活动现在的额度，如"境外餐饮商超笔笔 5% 返现：本月已返 ¥13.66，每月上限 ¥100.00，还剩 ¥86.34"
 }
+
+// 今天没找到时，替用户记下对话里说的那笔（等 Apple Pay 或短信对上）。只有本机接了交易存储时才有
+export type NotePaid = (claim: {
+  amount: Money;
+  merchant?: string;
+}) => Promise<"noted" | "already" | "failed">;
 
 export interface ToolContext {
   user: UserState;
@@ -30,8 +41,9 @@ export interface ToolContext {
   userText: string;
   // 本次会话里用户说过的每句话（按顺序，拦下的不算）；要分清"最新一句"和"上一句"时用（B47）
   userMessages?: string[];
-  // 最近一笔自动记账（PRD F2 时态歧义；M4 接上交易数据后才有真数据，现在只有评测会传）
-  recentAutoLog?: RecentAutoLog;
+  // 今天的记录，新的在前（PRD F2 时态；M4 第 5 小步从交易记录来，评测里手填）
+  paidToday?: PaidRecord[];
+  notePaid?: NotePaid;
   // 拿不到用户原话（MCP 调用方没给，第 6 步重构第 6 小步）：
   // "金额、商户、渠道是不是用户说的"这几项核对没法做，照调用方给的参数算，结果里注明没核对过
   inputUnverified?: boolean;
@@ -51,4 +63,6 @@ export interface ToolOutput {
   quickReplies?: string[];
   // 代码校验后没有执行（如用户没问在哪买却要比价，B47）：页面不画这一部分
   skipped?: boolean;
+  // 用户说已经付了、今天又没找到这笔：要替他记下的内容。由对话层调 notePaid 写进去，再按结果补上事实（M4 第 5 小步）
+  paidClaim?: { amount: Money; merchant?: string };
 }

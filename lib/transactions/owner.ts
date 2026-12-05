@@ -9,6 +9,11 @@ import { campaigns, cards } from "../cards";
 import type { FxTable } from "../fx";
 import { merchantNotes } from "../merchants";
 import type { UserState } from "../recommend/types";
+import type { NotePaid, PaidRecord } from "../tools/types";
+import { noteClaim } from "./claims";
+import { paidToday } from "./paid";
+import { localDateTime } from "./parse";
+import { computeProgress } from "./progress";
 import { usageFor, type ProgressContext } from "./service";
 import { defaultStore } from "./store";
 import { OWNER_ID } from "./types";
@@ -47,5 +52,34 @@ export async function ownerUserState(
       ownerId,
       ownerProgressContext(today, fx),
     ),
+  };
+}
+
+// 对话接口用的：用户状态（已用额度）、今天的记录（"刚刚刷了 58"对不对得上）、替用户记下对话里说的那笔（第 5 小步）。
+// 线上还没接数据库时，三样都是空的：额度按都没用算，"刚刚刷了"照旧当成付款前在问
+export async function ownerChatState(
+  date: string,
+  fx: FxTable,
+  now: Date,
+): Promise<{
+  user: UserState;
+  paidToday: PaidRecord[];
+  notePaid?: NotePaid;
+}> {
+  const store = defaultStore();
+  const ctx = ownerProgressContext(date, fx);
+  const user: UserState = {
+    cardIds: ctx.cardIds,
+    enrolledCampaignIds: ctx.enrolledCampaignIds,
+    usage: {},
+  };
+  if (!store) return { user, paidToday: [] };
+  const all = await store.list(ownerId);
+  const result = computeProgress({ ...ctx, transactions: all });
+  return {
+    user: { ...user, usage: result.usage },
+    paidToday: paidToday(all, result, localDateTime(undefined, now).date, fx),
+    notePaid: (claim) =>
+      noteClaim(store, ownerId, claim, now, () => crypto.randomUUID()),
   };
 }

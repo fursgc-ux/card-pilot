@@ -35,7 +35,24 @@ import { answerText } from "../lib/answer/view";
 import { campaigns, cards } from "../lib/cards";
 import type { TurnLog } from "../lib/chat/log";
 import { demoOptions, demoSearchModel } from "../lib/chat/demo-model";
-import type { RecentAutoLog } from "../lib/tools/types";
+import type { PaidRecord } from "../lib/tools/types";
+
+// 评测题里写的是"几分钟前有一笔自动记账"（cases.json 的 recentAutoLog）；M4 第 5 小步起工具看"今天的记录"，换成那个格式
+interface RecentAutoLog {
+  cardId: string;
+  amount: PaidRecord["amount"];
+  minutesAgo: number;
+}
+const toPaidToday = (log?: RecentAutoLog): PaidRecord[] | undefined =>
+  log && [
+    {
+      cardId: log.cardId,
+      amount: log.amount,
+      merchant: "（评测题没写商户）",
+      auto: true,
+      waiting: false,
+    },
+  ];
 import { catalogFor } from "../lib/chat/prompt";
 import { chatStream, prepareMessages } from "../lib/chat/run";
 import { fallbackFx } from "../lib/fx";
@@ -130,7 +147,13 @@ async function runTurn(
 ): Promise<TurnRun> {
   const prepared = prepareMessages(history);
   if (!prepared.ok) throw new Error(prepared.error);
-  const base = { user, library, fx: fallbackFx, date, recentAutoLog };
+  const base = {
+    user,
+    library,
+    fx: fallbackFx,
+    date,
+    paidToday: toPaidToday(recentAutoLog),
+  };
   let log: TurnLog | null = null;
   const started = Date.now();
   const stream = chatStream({

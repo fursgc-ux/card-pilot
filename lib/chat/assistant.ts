@@ -18,6 +18,7 @@ import {
   campaignQueryInput,
   campaignRules,
   cardProgress,
+  claimFacts,
   comparePrices,
   comparePricesInput,
   recommendCard,
@@ -90,8 +91,19 @@ export function createAssistant(
     recommend_card: tool({
       description: RECOMMEND_CARD_DESCRIPTION,
       inputSchema: recommendCardInput,
-      execute: async (input) =>
-        record("recommend_card", input, recommendCard(input, ctx)),
+      execute: async (input) => {
+        let output = recommendCard(input, ctx);
+        // 用户说已经付了、今天又没找到这笔（M4 第 5 小步）：工具只说"要记"，真的写进去在这里做，
+        // 按写没写成补上事实；模型只能照这几句说，不会出现"说记下了其实没记"
+        if (output.paidClaim && ctx.notePaid) {
+          const claim = output.paidClaim;
+          const result = await ctx
+            .notePaid(claim)
+            .catch(() => "failed" as const);
+          output = { ...output, facts: claimFacts(result, claim) };
+        }
+        return record("recommend_card", input, output);
+      },
       toModelOutput: ({ output }) => forModel(output),
     }),
     card_progress: tool({

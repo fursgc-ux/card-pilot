@@ -13,21 +13,24 @@ import type { CampaignProgress, TransactionRecord } from "../types";
 import { screenInput } from "../understand/guard";
 import { labelKey } from "./card-match";
 import { fillCategory, type CategoryGuesser } from "./category";
+import { unmatchedClaim, waitingClaim } from "./claims";
 import {
   computeProgress,
   type ProgressInput,
   type TxnCashback,
 } from "./progress";
 import type { TransactionStore } from "./store";
-import { seenBy, type Transaction } from "./types";
+import { seenBy, type ActionResult, type Transaction } from "./types";
 
 const NOT_COUNTED: TxnCashback = { kind: "unknown", note: "返现还没算" };
 
 export function toRecord(
   tx: Transaction,
   cashback: TxnCashback = NOT_COUNTED,
+  unmatched = false,
 ): TransactionRecord {
   return {
+    ...(unmatched ? { unmatched: true } : {}),
     id: tx.id,
     date: tx.localDate,
     time: tx.localTime,
@@ -59,13 +62,16 @@ export interface PageData {
 export type ProgressContext = Omit<ProgressInput, "transactions">;
 
 // 一条真实记录都没有时给示例（项目主人定，2026-12-05）：演示时页面不空；
-// 有了第一笔真实记录就只显示真实的，交易和进度都从真实记录算（第 4 小步），两者不混在一起
+// 有了第一笔真实记录就只显示真实的，交易和进度都从真实记录算（第 4 小步），两者不混在一起。
+// 对话里说的、48 小时内还在等 Apple Pay 或短信的那笔，先不显示；到了 48 小时还没对上，显示成"待匹配"（第 5 小步）
 export async function listForPage(
   store: TransactionStore | null,
   userId: string,
   ctx: ProgressContext,
+  now: Date,
 ): Promise<PageData> {
-  const real = store ? await store.list(userId) : [];
+  const all = store ? await store.list(userId) : [];
+  const real = all.filter((t) => !waitingClaim(t, now));
   if (!real.length)
     return {
       transactions: demoTransactions,
@@ -77,7 +83,7 @@ export async function listForPage(
   return {
     transactions: [...real]
       .sort(newestFirst)
-      .map((tx) => toRecord(tx, perTxn[tx.id])),
+      .map((tx) => toRecord(tx, perTxn[tx.id], unmatchedClaim(tx, now))),
     progress,
     progressToday: ctx.today,
     demo: false,
@@ -96,7 +102,7 @@ export async function usageFor(
     : {};
 }
 
-export type ActionResult = { ok: true } | { ok: false; error: string };
+export type { ActionResult };
 
 // 给认不出卡的交易选卡：这一笔填上；同一个钱包卡名、还没选卡的其他交易一起填上；记住这个卡名，以后自动认
 export async function chooseCard(

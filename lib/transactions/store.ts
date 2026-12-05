@@ -10,6 +10,7 @@ export interface TransactionStore {
   list(userId: string): Promise<Transaction[]>;
   add(tx: Transaction): Promise<void>;
   update(tx: Transaction): Promise<void>;
+  remove(id: string): Promise<void>; // 只用来删用户自己说错了的"待匹配"（第 5 小步）
   // 用户以前选过的"钱包卡名 → 卡"（认不出卡时让用户选一次，之后记住）
   cardLabels(userId: string): Promise<Record<string, string>>;
   rememberCardLabel(userId: string, key: string, cardId: string): Promise<void>;
@@ -60,6 +61,12 @@ export class FileTransactionStore implements TransactionStore {
     this.write(data);
   }
 
+  async remove(id: string) {
+    const data = this.read();
+    data.transactions = data.transactions.filter((t) => t.id !== id);
+    this.write(data);
+  }
+
   async cardLabels(userId: string) {
     return this.read().cardLabels[userId] ?? {};
   }
@@ -84,6 +91,9 @@ export class MemoryTransactionStore implements TransactionStore {
   }
   async update(tx: Transaction) {
     this.transactions = this.transactions.map((t) => (t.id === tx.id ? tx : t));
+  }
+  async remove(id: string) {
+    this.transactions = this.transactions.filter((t) => t.id !== id);
   }
   async cardLabels(userId: string) {
     return this.labels[userId] ?? {};

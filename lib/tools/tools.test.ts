@@ -17,6 +17,7 @@ import { merchantNotes } from "../merchants";
 import {
   campaignRules,
   cardProgress,
+  claimFacts,
   comparePrices,
   recommendCard,
   type ToolContext,
@@ -197,27 +198,74 @@ describe("算哪张卡最省（recommend_card）", () => {
     assert.deepEqual(apple.quickReplies, ["门店付", "网上付"]);
   });
 
-  test("PRD F2 已经付了、10 分钟内有同一笔自动记账：说已经记上了，不再推荐", () => {
-    const log = {
-      cardId: "ccb-study-visa-platinum",
-      amount: { amount: 5800, currency: "AUD" as const },
-      minutesAgo: 3,
-    };
+  test("PRD F2 已经付了、今天有同一笔记录：说记上了、返多少、额度还剩多少，不再推荐", () => {
+    const today = [
+      {
+        cardId: "ccb-study-visa-platinum",
+        amount: { amount: 5800, currency: "AUD" as const },
+        merchant: "Coles",
+        auto: true,
+        waiting: false,
+        cashback: "预计返 ¥15.93",
+        quota: [
+          "境外餐饮商超笔笔 5% 返现：本月已返 ¥13.66，每月上限 ¥100.00，还剩 ¥86.34",
+        ],
+      },
+    ];
     const paid = recommendCard(
       { merchant: "Coles", amount: 58, channel: "线下", paid: true },
-      { ...ctx("刚刚在 Coles 刷了 58"), recentAutoLog: log },
+      { ...ctx("刚刚在 Coles 刷了 58"), paidToday: today },
     );
     assert.equal(paid.card, null);
-    assert.match(
+    assert.equal(
       paid.facts[0],
-      /^这笔 A\$58\.00 已经自动记上了（畅享留学白金卡）/,
+      "这笔 A$58.00 已经自动记上了（畅享留学白金卡，Coles）",
     );
-    // 金额对不上（或者不是已经付了）：照常推荐
+    assert.equal(paid.facts[1], "这笔的返现：预计返 ¥15.93");
+    assert.match(paid.facts[2], /还剩 ¥86\.34$/);
+    // 金额对不上、又没接交易存储（MCP、评测）：照旧当成付款前在问
     const other = recommendCard(
       { merchant: "Coles", amount: 60, channel: "线下", paid: true },
-      { ...ctx("刚刚在 Coles 刷了 60"), recentAutoLog: log },
+      { ...ctx("刚刚在 Coles 刷了 60"), paidToday: today },
     );
     assert.equal(other.card?.kind, "daily");
+  });
+
+  test("PRD F2 已经付了、今天没找到：要求替用户记下；之前在对话里说过的，说还在等", async () => {
+    const notePaid = async () => "noted" as const;
+    const out = recommendCard(
+      { merchant: "Coles", amount: 60, channel: "线下", paid: true },
+      { ...ctx("刚刚在 Coles 刷了 60"), paidToday: [], notePaid },
+    );
+    assert.equal(out.card, null);
+    assert.deepEqual(out.paidClaim, {
+      amount: { amount: 6000, currency: "AUD" },
+      merchant: "Coles",
+    });
+    assert.match(
+      claimFacts("noted", out.paidClaim!).join("\n"),
+      /已经替用户记下了这笔（Coles）：48 小时内等 Apple Pay 或银行短信对上/,
+    );
+    assert.match(claimFacts("failed", out.paidClaim!)[1], /手动补录/);
+
+    const waiting = recommendCard(
+      { amount: 60, channel: "线下", paid: true },
+      {
+        ...ctx("刚刚刷了 60"),
+        notePaid,
+        paidToday: [
+          {
+            cardId: null,
+            amount: { amount: 6000, currency: "AUD" },
+            merchant: "Coles",
+            auto: false,
+            waiting: true,
+          },
+        ],
+      },
+    );
+    assert.equal(waiting.paidClaim, undefined);
+    assert.match(waiting.facts[0], /之前在对话里说过，已经记下了，还在等/);
   });
 
   test("B51 购物咨询：价格交给联网比价去查，方案卡不再问多少钱", () => {

@@ -82,6 +82,7 @@ async function runTurn(
   history: UIMessage[],
   model: MockLanguageModelV4,
   extra: Parameters<typeof chatStream>[0]["options"] = {},
+  moreBase: Partial<Parameters<typeof chatStream>[0]["base"]> = {},
 ): Promise<{ message: UIMessage; snapshots: UIMessage[] }> {
   const prepared = prepareMessages(history);
   assert.ok(prepared.ok);
@@ -92,7 +93,7 @@ async function runTurn(
     userText: prepared.userText,
     userMessages: prepared.userMessages,
     latest: prepared.latest,
-    base,
+    base: { ...base, ...moreBase },
     options: { model, ...extra },
   });
   const snapshots: UIMessage[] = [];
@@ -370,6 +371,46 @@ describe("跑一轮对话（假模型）", () => {
     assert.equal(
       textIn(message),
       "我先查一下。建行这张在超市有 5% 返现，最划算。",
+    );
+  });
+
+  test("M4 第 5 小步：说刚刚刷了、今天没找到这笔，代码替用户记下，模型照着说", async () => {
+    const noted: unknown[] = [];
+    let factsSeen = "";
+    const model = new MockLanguageModelV4({
+      doStream: async (options) => {
+        if (model.doStreamCalls.length === 1)
+          return callTool("recommend_card", {
+            merchant: "Coles",
+            amount: 60,
+            currency: "AUD",
+            channel: "线下",
+            paid: true,
+          });
+        factsSeen = JSON.stringify(options.prompt);
+        return say("好的，这笔记下了，48 小时内等银行短信对上。");
+      },
+    });
+    const { message } = await runTurn(
+      [userMsg("刚刚在 Coles 刷了 60")],
+      model,
+      {},
+      {
+        paidToday: [],
+        notePaid: async (claim) => {
+          noted.push(claim);
+          return "noted";
+        },
+      },
+    );
+    assert.deepEqual(noted, [
+      { amount: { amount: 6000, currency: "AUD" }, merchant: "Coles" },
+    ]);
+    assert.ok(factsSeen.includes("已经替用户记下了这笔"));
+    assert.ok(factsSeen.includes("不要再推荐刷哪张卡"));
+    assert.equal(
+      textIn(message),
+      "好的，这笔记下了，48 小时内等银行短信对上。",
     );
   });
 

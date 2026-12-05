@@ -6,12 +6,14 @@
 // 2. 卡名对应：认不出是哪张卡也照记，卡空着，等用户在交易页选；
 // 3. 幂等：快捷指令偶尔会重发、或者一笔触发两次。同一个卡名、同一金额、同一天、两分钟以内的，算同一笔，只记一次。
 //    这和"Apple Pay 与短信去重"（同一张卡、同一天，第 3 小步）是两回事：那是两个来源对同一笔，这是同一个来源发了两遍。
+// 之后再看能不能和别的来源合成一笔：先找银行短信先到的（第 3 小步），再找用户在对话里说过的（第 5 小步）。
 
 import type { CardRecord } from "../card-schema";
 import type { FxTable } from "../fx";
 import { formatMoney, type Money } from "../money";
 import { screenInput } from "../understand/guard";
 import { labelKey, matchCard } from "./card-match";
+import { claimMessage, findClaim, mergeIntoClaim } from "./claims";
 import { findPartner } from "./match";
 import { localDateTime, parseAmount } from "./parse";
 import type { TransactionStore } from "./store";
@@ -84,11 +86,16 @@ export async function ingestApplePay(
 
   const { date, time } = localDateTime(input.time, deps.now);
   const existing = await deps.store.list(deps.userId);
+  const remembered = await deps.store.cardLabels(deps.userId);
+  const cardId = matchCard(cardLabel, deps.userCards, remembered);
 
+  // Apple Pay 已经报过的（包括已经和短信、对话里说的合成了的那笔）：同一张卡、同一金额、同一天、两分钟内，算重发
   const repeat = existing.find((t) => {
-    if (t.source !== "apple_pay" || t.localDate !== date) return false;
-    if (labelKey(t.cardLabel) !== labelKey(cardLabel)) return false;
-    if (!sameMoney(t.amount, amount)) return false;
+    if (!seenBy(t).includes("apple_pay") || t.localDate !== date) return false;
+    const sameCard =
+      labelKey(t.cardLabel) === labelKey(cardLabel) ||
+      (cardId !== null && t.cardId === cardId);
+    if (!sameCard || !sameMoney(t.amount, amount)) return false;
     const a = minutesOf(t.localTime);
     const b = minutesOf(time);
     return a !== null && b !== null && Math.abs(a - b) <= DUPLICATE_MINUTES;
@@ -101,8 +108,6 @@ export async function ingestApplePay(
       message: `这笔已经记过了：${repeat.merchant} ${formatMoney(repeat.amount)}`,
     };
 
-  const remembered = await deps.store.cardLabels(deps.userId);
-  const cardId = matchCard(cardLabel, deps.userCards, remembered);
   const card = deps.userCards.find((c) => c.id === cardId);
   const at = deps.now.toISOString();
   const kind = refund ? "refund" : "purchase";
@@ -143,6 +148,33 @@ export async function ingestApplePay(
       duplicate: false,
       transaction: merged,
       message: `已记下：${merchant} ${formatMoney(amount)}，和银行短信对上了${preauth ? "（预授权，等最终入账）" : "，已确认"}`,
+    };
+  }
+
+  // 用户在对话里说过"刚刚刷了"这笔（第 5 小步）：合成一笔，卡、商户、金额、时间用 Apple Pay 的，等银行短信确认
+  const claim = findClaim(existing, { amount, kind, localDate: date }, deps.fx);
+  if (claim) {
+    const merged = mergeIntoClaim(
+      claim,
+      {
+        cardId,
+        cardLabel,
+        merchant,
+        amount,
+        localDate: date,
+        localTime: time,
+        status: "pending",
+        source: "apple_pay",
+      },
+      at,
+      "Apple Pay 快捷指令记到了这笔，和对话里说的对上了，等银行短信确认",
+    );
+    await deps.store.update(merged);
+    return {
+      ok: true,
+      duplicate: false,
+      transaction: merged,
+      message: `已记下：${merchant} ${formatMoney(amount)}，${claimMessage(claim)}，等银行短信确认`,
     };
   }
 

@@ -16,6 +16,7 @@ const SOURCE_LABEL: Record<TransactionSource, string> = {
   apple_pay: "Apple Pay",
   sms: "短信",
   manual: "手动",
+  chat: "对话",
 };
 
 // 一笔交易的三种状态：自动记下（待确认）→ 短信对上金额（已确认）→ 账单核对过（已核对）
@@ -24,6 +25,9 @@ const STATUS_LABEL: Record<TransactionStatus, string> = {
   confirmed: "已确认",
   reconciled: "已核对",
 };
+
+// 待匹配：对不上、要用户处理，用红色（界面规范第 8 节）
+const UNMATCHED_STYLE = "bg-red-50 text-red-600";
 
 const STATUS_STYLE: Record<TransactionStatus, string> = {
   pending: "bg-slate-100 text-slate-500",
@@ -45,6 +49,74 @@ interface Props {
   myCardIds: string[];
   // 给认不出卡的交易选卡；返回错误提示，成功时返回 null。示例数据不给选
   onChooseCard?: (id: string, cardId: string) => Promise<string | null>;
+  // 待匹配的那笔：选卡确认，或者删掉（第 5 小步）
+  onConfirmClaim?: (id: string, cardId: string) => Promise<string | null>;
+  onDeleteClaim?: (id: string) => Promise<string | null>;
+}
+
+// 待匹配（对话里说刷了，48 小时没等到 Apple Pay 或短信）：是真的就选卡确认，记错了就删掉。
+// 删除要点两次，免得手滑
+function ClaimActions({
+  tx,
+  myCardIds,
+  onConfirm,
+  onDelete,
+}: {
+  tx: TransactionRecord;
+  myCardIds: string[];
+  onConfirm: (id: string, cardId: string) => Promise<string | null>;
+  onDelete: (id: string) => Promise<string | null>;
+}) {
+  const [cardId, setCardId] = useState(myCardIds[0] ?? "");
+  const [saving, setSaving] = useState(false);
+  const [sure, setSure] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function run(action: () => Promise<string | null>) {
+    setSaving(true);
+    setError(await action());
+    setSaving(false);
+  }
+
+  return (
+    <div className="mt-2 space-y-1.5">
+      <p className="text-xs text-red-600">{tx.cashbackNote}</p>
+      <select
+        value={cardId}
+        onChange={(e) => setCardId(e.target.value)}
+        className="h-10 w-full rounded-full bg-slate-100 px-3.5 text-sm outline-none"
+      >
+        {myCardIds.map((id) => (
+          <option key={id} value={id}>
+            {cardById(id)?.short} {cardById(id)?.name ?? id}
+          </option>
+        ))}
+      </select>
+      <div className="flex gap-2">
+        <button
+          type="button"
+          onClick={() => run(() => onConfirm(tx.id, cardId))}
+          disabled={saving || !cardId}
+          className="h-10 flex-1 rounded-full bg-slate-900 text-sm font-medium text-white disabled:opacity-40"
+        >
+          是真的，用这张
+        </button>
+        <button
+          type="button"
+          onClick={() =>
+            sure ? run(() => onDelete(tx.id)) : setSure(true)
+          }
+          disabled={saving}
+          className={`h-10 shrink-0 rounded-full px-4 text-sm font-medium disabled:opacity-40 ${
+            sure ? "bg-red-600 text-white" : "bg-slate-100 text-slate-700"
+          }`}
+        >
+          {sure ? "确定删掉" : "记错了，删掉"}
+        </button>
+      </div>
+      {error && <p className="text-xs text-red-600">{error}</p>}
+    </div>
+  );
 }
 
 // 自动记账认不出是哪张卡时，在这一行里选一次；同一个钱包卡名以后自动认
@@ -104,6 +176,8 @@ export default function TransactionList({
   items,
   myCardIds,
   onChooseCard,
+  onConfirmClaim,
+  onDeleteClaim,
 }: Props) {
   if (!items.length)
     return (
@@ -143,12 +217,21 @@ export default function TransactionList({
                     .join(" + ")}
                 </p>
                 <span
-                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${STATUS_STYLE[tx.status]}`}
+                  className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${
+                    tx.unmatched ? UNMATCHED_STYLE : STATUS_STYLE[tx.status]
+                  }`}
                 >
-                  {STATUS_LABEL[tx.status]}
+                  {tx.unmatched ? "待匹配" : STATUS_LABEL[tx.status]}
                 </span>
               </div>
-              {!tx.cardId && onChooseCard ? (
+              {tx.unmatched && onConfirmClaim && onDeleteClaim ? (
+                <ClaimActions
+                  tx={tx}
+                  myCardIds={myCardIds}
+                  onConfirm={onConfirmClaim}
+                  onDelete={onDeleteClaim}
+                />
+              ) : !tx.cardId && onChooseCard ? (
                 <ChooseCard
                   tx={tx}
                   myCardIds={myCardIds}

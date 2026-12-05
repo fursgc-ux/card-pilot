@@ -9,6 +9,7 @@ import type { CardRecord } from "../card-schema";
 import type { FxTable } from "../fx";
 import { formatMoney } from "../money";
 import { matchCard } from "./card-match";
+import { claimMessage, findClaim, mergeIntoClaim } from "./claims";
 import { findPartner } from "./match";
 import { localDateTime } from "./parse";
 import {
@@ -178,6 +179,39 @@ export async function ingestSms(
       message: preauth
         ? `${short}短信对上了 ${partner.merchant} ${formatMoney(partner.amount)}，是预授权，等最终入账`
         : `${short}短信对上了：${partner.merchant} ${formatMoney(partner.amount)}，已确认`,
+    };
+  }
+
+  // 用户在对话里说过"刚刚刷了"这笔（第 5 小步）：合成一笔，卡、金额、时间用短信的；商户短信里没写就用用户说的
+  const claim = findClaim(
+    all,
+    { amount: parsed.amount, kind, localDate: date },
+    deps.fx,
+  );
+  if (claim) {
+    const confirmed = !preauth && !parsed.byModel;
+    const merged = mergeIntoClaim(
+      claim,
+      {
+        cardId,
+        cardLabel,
+        merchant: parsed.merchant,
+        amount: parsed.amount,
+        localDate: date,
+        localTime: time,
+        sms,
+        status: confirmed ? "confirmed" : "pending",
+        source: "sms",
+      },
+      at,
+      `${short}短信到了，和对话里说的对上了${confirmed ? "，已确认" : "，预授权或模型读的，先不确认"}${how}`,
+    );
+    await deps.store.update(merged);
+    return {
+      ok: true,
+      outcome: "matched",
+      transaction: merged,
+      message: `${short}短信${claimMessage(claim)}：${merged.merchant} ${formatMoney(merged.amount)}${confirmed ? "，已确认" : "（待确认）"}${card ? "" : "，没认出是哪张卡，到交易页选一下"}`,
     };
   }
 

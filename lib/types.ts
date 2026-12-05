@@ -68,7 +68,8 @@ export type CashbackKind =
   | "none"
   | "unknown";
 
-export type TransactionSource = "apple_pay" | "sms" | "manual";
+// chat：用户在对话里说"刚刚刷了"、当天又没找到这笔的记账时，先替他记下，等 Apple Pay 或短信对上（M4 第 5 小步）
+export type TransactionSource = "apple_pay" | "sms" | "manual" | "chat";
 export type TransactionStatus = "pending" | "confirmed" | "reconciled";
 
 // 交易页上的一笔交易（示例数据已脱敏，只有卡片名称，没有卡号）。
@@ -87,6 +88,8 @@ export interface TransactionRecord {
   status: TransactionStatus;
   cashbackKind: CashbackKind;
   cashbackNote: string;
+  // 对话里说的那笔，48 小时没等到 Apple Pay 或短信对上：显示"待匹配"，让用户选卡确认或删掉（M4 第 5 小步）
+  unmatched?: boolean;
 }
 
 // 联网比价（第 6b 步）的状态：页面拿它画比价卡（查价中显示进度，查完换成比价结果）

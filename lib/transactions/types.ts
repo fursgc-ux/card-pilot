@@ -50,3 +50,6 @@ export const seenBy = (t: Transaction): TransactionSource[] =>
   t.seenBy ?? [t.source];
 
 export const OWNER_ID = "owner";
+
+// 交易页上几个操作（选卡、补录、确认、删掉）的结果
+export type ActionResult = { ok: true } | { ok: false; error: string };
