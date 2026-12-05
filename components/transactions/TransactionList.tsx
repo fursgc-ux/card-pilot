@@ -135,7 +135,10 @@ export default function TransactionList({
                 <p className="truncate text-xs text-slate-500">
                   {card ? `${card.short} · ` : ""}
                   {tx.date}
-                  {tx.time ? ` ${tx.time}` : ""} · {SOURCE_LABEL[tx.source]}
+                  {tx.time ? ` ${tx.time}` : ""} ·{" "}
+                  {(tx.sources ?? [tx.source])
+                    .map((source) => SOURCE_LABEL[source])
+                    .join(" + ")}
                 </p>
                 <span
                   className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${STATUS_STYLE[tx.status]}`}

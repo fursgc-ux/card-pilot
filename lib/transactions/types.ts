@@ -26,9 +26,16 @@ export interface Transaction {
   localDate: string; // 手机本地日期（去重按天匹配用，PRD F3）
   localTime: string | null; // 手机本地时间 HH:mm
   kind: TransactionKind;
-  source: TransactionSource;
+  source: TransactionSource; // 最先报这笔的来源
+  // 哪些来源报过这笔（第 3 小步）：Apple Pay 和短信对上之后两个都在。老记录没有这一项，按 [source] 算
+  seenBy?: TransactionSource[];
+  // 银行短信里读到的（第 3 小步）：卡尾号、预授权（金额以最终入账为准）、是不是模型读的（规则认不出时的兜底）
+  sms?: { bank: string; tail: string; preauth: boolean; byModel: boolean };
   status: TransactionStatus;
   history: TransactionEvent[]; // 状态什么时候、因为什么变的（出错时能查）
 }
+
+export const seenBy = (t: Transaction): TransactionSource[] =>
+  t.seenBy ?? [t.source];
 
 export const OWNER_ID = "owner";

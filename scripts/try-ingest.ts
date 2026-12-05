@@ -4,6 +4,8 @@
 //   CARD_PILOT_TX_FILE=data/private/transactions-try.json npm run dev
 // 口令从 .env.local 的 CARD_PILOT_INGEST_TOKEN 读，脚本不会把它打印出来。
 
+export {}; // 让这个脚本自成一个模块（几个试跑脚本里的变量名不会互相冲突）
+
 const BASE = process.env.CARD_PILOT_BASE_URL ?? "http://localhost:3000";
 
 try {

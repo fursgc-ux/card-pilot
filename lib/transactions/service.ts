@@ -8,7 +8,7 @@ import type { TransactionRecord } from "../types";
 import { screenInput } from "../understand/guard";
 import { labelKey } from "./card-match";
 import type { TransactionStore } from "./store";
-import type { Transaction } from "./types";
+import { seenBy, type Transaction } from "./types";
 
 // 返现要等第 4 小步（进度联动）用规则引擎算，这之前先这么写
 const CASHBACK_LATER = "返现待计算";
@@ -24,6 +24,7 @@ export function toRecord(tx: Transaction): TransactionRecord {
     cardLabel: tx.cardLabel,
     refund: tx.kind === "refund",
     source: tx.source,
+    sources: seenBy(tx),
     status: tx.status,
     cashbackKind: "unknown",
     cashbackNote: tx.kind === "refund" ? "退款，进度里会扣回" : CASHBACK_LATER,

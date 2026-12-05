@@ -5,6 +5,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { initialSelectedCardIds } from "../../data/mock/cards";
 import { cards } from "../cards";
+import { fallbackFx } from "../fx";
 import { matchCard } from "./card-match";
 import { handleApplePay, tokenOk } from "./http";
 import { ingestApplePay, type ApplePayInput } from "./ingest";
@@ -21,6 +22,7 @@ function deps(store = new MemoryTransactionStore()) {
     store,
     userId: "owner",
     userCards,
+    fx: fallbackFx,
     now: new Date("2026-12-05T08:52:00Z"),
     newId: () => `tx-${++n}`,
   };

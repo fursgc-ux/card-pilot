@@ -73,6 +73,7 @@ export interface TransactionRecord {
   cardLabel?: string; // 钱包里的卡名：认不出卡时给用户看，帮他想起是哪张
   refund?: boolean;
   source: TransactionSource;
+  sources?: TransactionSource[]; // 报过这笔的所有来源（Apple Pay 和短信对上时两个都有）
   status: TransactionStatus;
   cashbackKind: CashbackKind;
   cashbackNote: string;

@@ -8,12 +8,14 @@
 //    这和"Apple Pay 与短信去重"（同一张卡、同一天，第 3 小步）是两回事：那是两个来源对同一笔，这是同一个来源发了两遍。
 
 import type { CardRecord } from "../card-schema";
+import type { FxTable } from "../fx";
 import { formatMoney, type Money } from "../money";
 import { screenInput } from "../understand/guard";
 import { labelKey, matchCard } from "./card-match";
+import { findPartner } from "./match";
 import { localDateTime, parseAmount } from "./parse";
 import type { TransactionStore } from "./store";
-import type { Transaction } from "./types";
+import { seenBy, type Transaction } from "./types";
 
 export interface ApplePayInput {
   card?: unknown; // 钱包里的卡名
@@ -27,6 +29,7 @@ export interface IngestDeps {
   store: TransactionStore;
   userId: string;
   userCards: CardRecord[];
+  fx: FxTable; // Apple Pay 和短信币种不同时，换算后比金额（第 3 小步）
   now: Date;
   newId: () => string;
 }
@@ -102,6 +105,47 @@ export async function ingestApplePay(
   const cardId = matchCard(cardLabel, deps.userCards, remembered);
   const card = deps.userCards.find((c) => c.id === cardId);
   const at = deps.now.toISOString();
+  const kind = refund ? "refund" : "purchase";
+
+  // 银行短信先到了（第 3 小步）：找还没有 Apple Pay 记录的那条短信，对上就合成一笔，标成已确认
+  const partner = findPartner(
+    existing.filter(
+      (t) => t.source === "sms" && !seenBy(t).includes("apple_pay"),
+    ),
+    { cardId, amount, kind, localDate: date, localTime: time },
+    deps.fx,
+  );
+  if (partner) {
+    const preauth = !!partner.sms?.preauth;
+    const merged: Transaction = {
+      ...partner,
+      merchant, // Apple Pay 的商户名比短信里的（"WOOLWORTHS/UNDERCROFT…"）好认
+      seenBy: [...seenBy(partner), "apple_pay"],
+      status:
+        partner.status === "reconciled"
+          ? "reconciled"
+          : preauth
+            ? "pending"
+            : "confirmed",
+      history: [
+        ...partner.history,
+        {
+          at,
+          what: preauth
+            ? "Apple Pay 快捷指令也记到了这笔，是预授权，等最终入账"
+            : "Apple Pay 快捷指令也记到了这笔，和短信对上了，已确认",
+        },
+      ],
+    };
+    await deps.store.update(merged);
+    return {
+      ok: true,
+      duplicate: false,
+      transaction: merged,
+      message: `已记下：${merchant} ${formatMoney(amount)}，和银行短信对上了${preauth ? "（预授权，等最终入账）" : "，已确认"}`,
+    };
+  }
+
   const transaction: Transaction = {
     id: deps.newId(),
     userId: deps.userId,
@@ -111,8 +155,9 @@ export async function ingestApplePay(
     amount,
     localDate: date,
     localTime: time,
-    kind: refund ? "refund" : "purchase",
+    kind,
     source: "apple_pay",
+    seenBy: ["apple_pay"],
     status: "pending",
     history: [
       { at, what: "Apple Pay 快捷指令记入，等银行短信确认" },

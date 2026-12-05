@@ -2,7 +2,9 @@
 // iOS 快捷指令的"交易"自动化在付款后调用，请求头带口令，请求体：
 //   { "card": "钱包里的卡名", "merchant": "商户", "amount": "A$58.00", "time": "2026-12-05T19:52:10+11:00" }
 // 回复里的 message 是一句话，快捷指令可以直接弹通知显示。
+// 银行短信先到了的，这里会和那条短信合成一笔（第 3 小步）。
 
+import { fallbackFx } from "@/lib/fx";
 import { handleApplePay } from "@/lib/transactions/http";
 import { ownerCards, ownerId } from "@/lib/transactions/owner";
 import { defaultStore } from "@/lib/transactions/store";
@@ -13,6 +15,8 @@ export async function POST(request: Request) {
     store: defaultStore(),
     userId: ownerId,
     userCards: ownerCards(),
+    // 只用来判断和短信是不是同一笔（允许 3% 误差），备用汇率就够
+    fx: fallbackFx,
     now: new Date(),
     newId: () => crypto.randomUUID(),
   });
