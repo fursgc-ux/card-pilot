@@ -26,6 +26,9 @@ export interface ToolContext {
   userMessages?: string[];
   // 最近一笔自动记账（PRD F2 时态歧义；M4 接上交易数据后才有真数据，现在只有评测会传）
   recentAutoLog?: RecentAutoLog;
+  // 拿不到用户原话（MCP 调用方没给，第 6 步重构第 6 小步）：
+  // "金额、商户、渠道是不是用户说的"这几项核对没法做，照调用方给的参数算，结果里注明没核对过
+  inputUnverified?: boolean;
 }
 
 export interface ToolOutput {

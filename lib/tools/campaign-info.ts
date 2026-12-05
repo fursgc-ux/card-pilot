@@ -20,7 +20,7 @@ export const campaignQueryInput = z.object({
     .array(z.string())
     .max(6)
     .optional()
-    .describe("要查的活动 id，从系统提示里的活动清单挑；不确定是哪个就不填"),
+    .describe("要查的活动 id，从用户的活动清单里挑；不确定是哪个就不填"),
   cardIds: z
     .array(z.string())
     .max(6)

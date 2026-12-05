@@ -85,9 +85,12 @@ export function prepareSpend(
 ): PreparedSpend {
   const checks: string[] = [];
 
-  // 校验一：金额必须是用户说过的数（B27：模型曾把提示词示例里的 A$600 当成用户的金额）
+  // 校验一：金额必须是用户说过的数（B27：模型曾把提示词示例里的 A$600 当成用户的金额）。
+  // 校验一、二里"是不是用户说的"这几项，拿不到用户原话时（MCP 调用方没给）跳过，照参数算
+  const said = !ctx.inputUnverified;
   let amount = input.amount ?? null;
   if (
+    said &&
     amount !== null &&
     !amountsSaid(ctx.userText).some((n) => sameNumber(n, amount!))
   ) {
@@ -105,13 +108,15 @@ export function prepareSpend(
   const known = lookupCategory(input.merchant);
   const onlineOnly = known
     ? known.onlineOnly
-    : !!input.onlineOnly && merchantSaid(input.merchant, ctx.userText);
+    : !!input.onlineOnly &&
+      (!said || merchantSaid(input.merchant, ctx.userText));
   let channel = input.channel;
   if (onlineOnly) {
     if (channel !== "线上")
       checks.push(`${input.merchant} 只能在网上付，按网上付算`);
     channel = "线上";
   } else if (
+    said &&
     channel &&
     (input.planned || amount === null) &&
     !channelSaid(ctx.userText)
