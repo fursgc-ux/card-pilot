@@ -54,16 +54,24 @@ describe("访问口令", () => {
     assert.equal(await codeOk(locked, "blue-koala"), false);
   });
 
-  test("不用口令的地址：登录、快捷指令记账、构建产物", () => {
+  test("不用口令的地址：登录、快捷指令记账、网址版 MCP、构建产物", () => {
     for (const path of [
       "/login",
       "/api/login",
       "/api/ingest/apple-pay",
       "/api/ingest/sms",
+      "/api/mcp",
       "/_next/static/chunks/a.js",
     ])
       assert.equal(isPublicPath(path), true, path);
-    for (const path of ["/", "/transactions", "/api/transactions", "/api/chat"])
+    for (const path of [
+      "/",
+      "/transactions",
+      "/api/transactions",
+      "/api/chat",
+      "/api/mcp/x",
+      "/api/mcpx",
+    ])
       assert.equal(isPublicPath(path), false, path);
   });
 });

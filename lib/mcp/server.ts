@@ -7,7 +7,10 @@
 //   联网比价不开放（要 Gemini 密钥、慢、花钱，而调用方自己就能上网搜）；
 // - 用户原话选填：填了照样核对金额、商户是不是用户说的；没填就照参数算，结果里注明没核对过；
 // - 用演示用户的卡和报名状态，不碰真实数据；这里不需要任何密钥。
-// 连接方式只是外壳：本机用 scripts/mcp-server.ts（stdio），以后部署时加网址入口（HTTP）也用这同一份。
+// 连接方式只是外壳：本机用 scripts/mcp-server.ts（stdio），网址版用 app/api/mcp（HTTP，lib/mcp/http.ts），共用这一份。
+//
+// 网址版加了真实数据（2026-12-06，项目主人定）：不带口令是示例用户（demo），带对了 MCP 口令是项目主人自己（owner）：
+// 卡和报名状态一样，已用额度从线上的交易记录算。两种模式的说明和每条结果末尾的标注都不一样，调用方分得清。
 
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
@@ -32,9 +35,11 @@ import {
   type ToolContext,
   type ToolOutput,
 } from "../tools";
+import { ownerUserState } from "../transactions/owner";
 import { screenInput } from "../understand/guard";
 
 export type McpBase = Omit<ToolContext, "userText">;
+export type McpMode = "demo" | "owner";
 
 // 演示用户：和首页一样的三张卡、报名状态（data/mock/cards.ts），本月额度按都没用算
 export async function demoBase(): Promise<McpBase> {
@@ -51,19 +56,42 @@ export async function demoBase(): Promise<McpBase> {
   };
 }
 
-export const MCP_INSTRUCTIONS = `Card Pilot：帮在境外用中国大陆信用卡的人，算每笔消费刷哪张卡、怎么付最省。
+// 项目主人自己：卡和报名状态同上，已用额度从线上的交易记录算（和对话版一样，ownerUserState）
+export async function ownerBase(): Promise<McpBase> {
+  const date = appToday();
+  const fx = await fxFor(date);
+  return {
+    user: await ownerUserState(date, fx),
+    library: { cards, campaigns, merchantNotes },
+    fx,
+    date,
+  };
+}
+
+const WHOSE: Record<McpMode, string> = {
+  demo: "- 现在是演示：用的是一位示例用户的三张卡和报名状态，不是真实账户。",
+  owner:
+    "- 现在是项目主人自己的账户：卡和报名状态是他的，已用额度从他的真实交易记录算。工具只读，不能记账、改数据。",
+};
+
+export function mcpInstructions(mode: McpMode = "demo"): string {
+  return `Card Pilot：帮在境外用中国大陆信用卡的人，算每笔消费刷哪张卡、怎么付最省。
 - 用户问一笔消费刷哪张卡，调 recommend_card，把用户的原话原样填进 userQuestion（用来核对金额和商户）。
 - 问活动还剩多少额度，调 card_progress；问要不要报名、能不能一起拿，调 campaign_rules。活动和卡的 id 先用 list_cards 查。
 - 结果里的金额、比例都是代码按卡库规则算好的：回答时照原样引用，不要自己算，也不要补结果里没有的活动。
-- 现在是演示：用的是一位示例用户的三张卡和报名状态，不是真实账户。
+${WHOSE[mode]}
 - 不要向用户要卡号、验证码。`;
+}
 
 const NOT_VERIFIED =
   "调用方没给用户原话：金额、商户、在哪付没有核对是不是用户说的，按调用方给的参数算";
-const DEMO_NOTE = "（演示数据：示例用户的三张卡和报名状态，不是真实账户）";
+const NOTE: Record<McpMode, string> = {
+  demo: "（演示数据：示例用户的三张卡和报名状态，不是真实账户）",
+  owner: "（真实账户：项目主人的卡和报名状态，已用额度从交易记录算）",
+};
 
 // 工具结果交给调用方的文字：事实一行一条，加上代码校验和出处。卡片是给 Card Pilot 页面画的，这里不需要
-export function toText(output: ToolOutput): string {
+export function toText(output: ToolOutput, mode: McpMode = "demo"): string {
   return [
     ...output.facts,
     ...output.checks.map((c) => `代码校验：${c}`),
@@ -72,7 +100,7 @@ export function toText(output: ToolOutput): string {
           `出处：${output.sources.map((s) => `${s.title}（${s.where}）`).join("；")}`,
         ]
       : []),
-    DEMO_NOTE,
+    NOTE[mode],
   ].join("\n");
 }
 
@@ -95,10 +123,11 @@ const READ_ONLY = { readOnlyHint: true, openWorldHint: false } as const;
 
 export function createCardPilotServer(
   loadBase: () => Promise<McpBase> = demoBase,
+  mode: McpMode = "demo",
 ): McpServer {
   const server = new McpServer(
     { name: "card-pilot", version: "0.1.0" },
-    { instructions: MCP_INSTRUCTIONS },
+    { instructions: mcpInstructions(mode) },
   );
 
   server.registerTool(
@@ -112,7 +141,7 @@ export function createCardPilotServer(
     async () => {
       const base = await loadBase();
       const catalog = buildCatalog(base.user, base.library, base.date);
-      return textResult(`${catalogText(catalog)}\n${DEMO_NOTE}`);
+      return textResult(`${catalogText(catalog)}\n${NOTE[mode]}`);
     },
   );
 
@@ -141,6 +170,7 @@ export function createCardPilotServer(
           userQuestion
             ? output
             : { ...output, checks: [NOT_VERIFIED, ...output.checks] },
+          mode,
         ),
       );
     },
@@ -160,7 +190,7 @@ export function createCardPilotServer(
       },
       async (input) => {
         const base = await loadBase();
-        return textResult(toText(run(input, { ...base, userText: "" })));
+        return textResult(toText(run(input, { ...base, userText: "" }), mode));
       },
     );
 

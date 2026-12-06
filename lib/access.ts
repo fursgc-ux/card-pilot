@@ -78,12 +78,14 @@ export async function codeOk(
   );
 }
 
-// 哪些地址不用通行 cookie：登录页和登录接口本身、快捷指令的记账接口、页面要用的静态文件
+// 哪些地址不用通行 cookie：登录页和登录接口本身、快捷指令的记账接口、网址版 MCP（别的 AI 助手没法登录，
+// 由它自己按 MCP 口令决定给示例还是真实数据）、页面要用的静态文件
 export function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/login" ||
     pathname === "/api/login" ||
     pathname.startsWith("/api/ingest/") ||
+    pathname === "/api/mcp" ||
     pathname.startsWith("/_next/") ||
     pathname === "/favicon.ico"
   );

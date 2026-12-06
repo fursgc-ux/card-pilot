@@ -12,15 +12,35 @@
 
 Next.js · TypeScript · Tailwind CSS · Vercel AI SDK · DeepSeek · Supabase · Vercel
 
-## 在 Claude 里用 Card Pilot（MCP，本机演示）
+## 在 Claude 里用 Card Pilot（MCP）
 
-Card Pilot 的计算能力做成了一个 MCP 服务，Claude 桌面版接上后，可以直接问"Coles 58 刀刷哪张"，由 Card Pilot 的卡库和规则引擎算出结果。
+Card Pilot 的计算能力做成了一个 MCP 服务，Claude 接上后，可以直接问"Coles 58 刀刷哪张"，由 Card Pilot 的卡库和规则引擎算出结果。
 
-- 开放 4 个工具，都只读、不调模型，不需要任何密钥：`list_cards`（卡和活动清单）、`recommend_card`（算哪张卡最省）、`card_progress`（活动进度）、`campaign_rules`（活动规则）。
-- 用的是一位示例用户的三张卡和报名状态（`data/mock/cards.ts`），不是真实账户。
+- 开放 4 个工具，都只读、不调模型：`list_cards`（卡和活动清单）、`recommend_card`（算哪张卡最省）、`card_progress`（活动进度）、`campaign_rules`（活动规则）。
 - 金额由代码算好，Claude 只引用结果；问题里带卡号或验证码时，服务直接拦下，不往下算。
+- 有两种接法：网址版（不用装任何东西）和本机版（在自己电脑上跑），工具是同一份（`lib/mcp/server.ts`）。
 
-接入步骤（macOS，需要 Node.js 和 Claude 桌面版）：
+### 网址版
+
+网址：`https://card-pilot-ten.vercel.app/api/mcp`
+
+- **不带口令**：一位示例用户的三张卡和报名状态（`data/mock/cards.ts`），额度按都没用算。谁都能连，结果末尾标着"演示数据"。
+- **带 `Authorization: Bearer <MCP 口令>`**：项目主人自己的账户，已用额度从线上的交易记录算，结果末尾标着"真实账户"。口令不对直接拒绝（401），不会退回示例数据。MCP 口令（`CARD_PILOT_MCP_TOKEN`）和记账口令分开，只能读、不能写。
+
+在 Claude 网页版或桌面版里加：Customize → Connectors → Add custom connector，填上面的网址，Authentication 选 No sign-in。要用真实数据，在 Request headers 里加 `authorization`，值填 `Bearer ` 加口令（这一栏还在测试，不是每个账号都有）。
+
+在 Claude Code 里加：
+
+```bash
+claude mcp add --transport http card-pilot https://card-pilot-ten.vercel.app/api/mcp
+# 要真实数据：后面加 --header "Authorization: Bearer <MCP 口令>"
+```
+
+试跑（三种情况各连一次：不带口令、带 `.env.local` 里的口令、带错的口令）：`CARD_PILOT_BASE_URL=https://card-pilot-ten.vercel.app npm run try:mcp-http`
+
+### 本机版
+
+用示例用户的数据，不需要任何密钥。接入步骤（macOS，需要 Node.js 和 Claude 桌面版）：
 
 1. 下载仓库并安装依赖：`npm install`
 2. 先试跑服务：`npm run try:mcp`。能看到"工具 4 个"和几次调用结果，就说明服务正常
