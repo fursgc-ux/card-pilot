@@ -9,8 +9,19 @@ import type { TransactionSource, TransactionStatus } from "../types";
 // 来源：Apple Pay 快捷指令 / 银行短信 / 手动补录。
 // 状态：待确认（只有一边的记录，比如只有 Apple Pay）→ 已确认（Apple Pay 和短信对上了，或用户自己补录、确认过）→ 已核对（和账单核对过，M5）
 export type { TransactionSource, TransactionStatus };
-// 退款要从原交易所在活动的已刷、已返里扣回（PRD F4，第 4 小步，lib/transactions/progress.ts）
-export type TransactionKind = "purchase" | "refund";
+// 退款要从原交易所在活动的已刷、已返里扣回（PRD F4，第 4 小步，lib/transactions/progress.ts）。
+// rebate：返利到账的短信没配上任何一笔消费时，单独记一条（M5 第 2 小步）；不算消费，不进活动进度
+export type TransactionKind = "purchase" | "refund" | "rebate";
+
+// 银行返了多少（M5 第 2 小步，PRD F5"短信自动核对"）：工行"消费返利"短信配上了哪笔消费，就记在那笔上。
+// 只存金额、到账日期、哪家银行哪个尾号；短信原文照样不存
+export interface Rebate {
+  amount: Money;
+  localDate: string;
+  localTime: string | null;
+  bank: string;
+  tail: string;
+}
 
 export interface TransactionEvent {
   at: string; // 服务器时间，ISO
@@ -42,6 +53,7 @@ export interface Transaction {
   // 商户不在常见商户表里时，模型猜的类别（第 4 小步，项目主人选的）。记下是给哪个商户名猜的：
   // 商户名后来变了（短信先到、Apple Pay 后到会换成 Apple Pay 的名字），就重新判断。null 表示模型也说不准
   categoryGuess?: { merchant: string; category: MerchantCategory | null };
+  rebate?: Rebate; // 这笔消费实际返了多少（工行返利短信，M5 第 2 小步）
   status: TransactionStatus;
   history: TransactionEvent[]; // 状态什么时候、因为什么变的（出错时能查）
 }

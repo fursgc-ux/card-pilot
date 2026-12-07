@@ -17,6 +17,10 @@ import {
   type ModelReading,
   type SmsReader,
 } from "./sms";
+import { needsGuess } from "./category";
+import { ownerProgressContext } from "./owner";
+import { computeProgress } from "./progress";
+import { toRecord } from "./service";
 import { MemoryTransactionStore } from "./store";
 import type { Transaction } from "./types";
 
@@ -50,6 +54,7 @@ function deps(store = new MemoryTransactionStore(), readSms?: SmsReader) {
         calls.push(text);
         return null;
       }),
+    progress: ownerProgressContext("2026-12-05", fallbackFx),
   };
 }
 
@@ -285,13 +290,6 @@ describe("和 Apple Pay 配对（PRD F3 去重）", () => {
     assert.equal(d.store.transactions.length, 1);
   });
 
-  test("返利短信：认出来，先不记（核对是 M5）", async () => {
-    const d = deps();
-    const result = await ingestSms({ text: S3, time: at("16:03") }, d);
-    assert.ok(result.ok && result.outcome === "skipped");
-    assert.equal(d.store.transactions.length, 0);
-  });
-
   test("午夜前后：Apple Pay 记在 23:58，短信 00:01 才到，跨一天也能配上；白天的不跨天", () => {
     const base: Transaction = {
       id: "a",
@@ -363,5 +361,149 @@ describe("和 Apple Pay 配对（PRD F3 去重）", () => {
       ),
       null,
     );
+  });
+});
+
+describe("工行返利短信自动核对（M5 第 2 小步，PRD F5）", () => {
+  // 工行卡（尾号 7731）的消费短信和返利短信；正文里的日期不读，按快捷指令传来的时间算
+  const buy = (amount: string) =>
+    `您尾号7731信用卡12月03日12:00POS支出(消费COLES 0123 STH MELBOUR)${amount}澳大利亚元。【工商银行】`;
+  const rebate = (amount: string) =>
+    `您尾号7731信用卡12月05日16:03收入（消费返利）${amount}澳大利亚元。【工商银行】`;
+  const progress = (d: ReturnType<typeof deps>) =>
+    computeProgress({
+      ...ownerProgressContext("2026-12-05", fallbackFx),
+      transactions: d.store.transactions,
+    });
+  const ICBC_2PCT = "icbc-travel-gold-2pct";
+
+  test("对上了：配回那笔消费，标已核对，说明变成已返、和预计一致；进度不变", async () => {
+    const d = deps();
+    await ingestSms({ text: buy("85.00"), time: at("12:00", "2026-12-03") }, d);
+    const before = progress(d);
+    assert.match(before.perTxn["tx-1"].note, /^预计返 ¥7\.7\d/);
+
+    const result = await ingestSms(
+      { text: rebate("1.70"), time: at("16:03") },
+      d,
+    );
+    assert.ok(result.ok && result.outcome === "rebate_matched");
+    assert.match(
+      result.message,
+      /工行返利对上了：COLES .* A\$85\.00 已返 A\$1\.70/,
+    );
+    assert.equal(d.store.transactions.length, 1);
+    const tx = d.store.transactions[0];
+    assert.equal(tx.status, "reconciled");
+    assert.deepEqual(tx.rebate?.amount, { amount: 170, currency: "AUD" });
+    assert.equal(tx.rebate?.localDate, "2026-12-05");
+
+    const after = progress(d);
+    assert.equal(after.perTxn[tx.id].kind, "received");
+    assert.match(
+      after.perTxn[tx.id].note,
+      /^已返 A\$1\.70（约 ¥7\.7\d），和预计一致$/,
+    );
+    // 项目主人定：进度照规则算，不按实际到账改
+    assert.deepEqual(after.usage[ICBC_2PCT], before.usage[ICBC_2PCT]);
+  });
+
+  test("对不上、只有一笔候选：照样记在那笔上，状态不变，标红说少了多少", async () => {
+    const d = deps();
+    await ingestSms({ text: buy("85.00"), time: at("12:00", "2026-12-03") }, d);
+    const result = await ingestSms(
+      { text: rebate("1.00"), time: at("16:03") },
+      d,
+    );
+    assert.ok(result.ok && result.outcome === "rebate_mismatch");
+    const tx = d.store.transactions[0];
+    assert.equal(tx.status, "confirmed");
+    const note = progress(d).perTxn[tx.id];
+    assert.equal(note.kind, "mismatch");
+    assert.match(
+      note.note,
+      /已返 A\$1\.00（约 ¥4\.\d\d），预计 ¥7\.7\d，少了约 ¥3\.\d\d/,
+    );
+  });
+
+  test("几笔候选里挑金额对得上的那笔", async () => {
+    const d = deps();
+    await ingestSms({ text: buy("85.00"), time: at("12:00", "2026-12-03") }, d);
+    await ingestSms({ text: buy("50.00"), time: at("13:00", "2026-12-04") }, d);
+    const result = await ingestSms(
+      { text: rebate("1.00"), time: at("16:03") },
+      d,
+    );
+    assert.ok(result.ok && result.outcome === "rebate_matched");
+    const [a85, a50] = d.store.transactions;
+    assert.equal(a50.rebate?.amount.amount, 100);
+    assert.equal(a50.status, "reconciled");
+    assert.equal(a85.rebate, undefined);
+    assert.equal(a85.status, "confirmed");
+  });
+
+  test("几笔候选都对不上：不猜，单独记一条返利；不进进度、不猜类别、页面金额前加 +", async () => {
+    const d = deps();
+    await ingestSms({ text: buy("85.00"), time: at("12:00", "2026-12-03") }, d);
+    await ingestSms({ text: buy("50.00"), time: at("13:00", "2026-12-04") }, d);
+    const before = progress(d);
+    const result = await ingestSms(
+      { text: rebate("3.00"), time: at("16:03") },
+      d,
+    );
+    assert.ok(result.ok && result.outcome === "rebate_unmatched");
+    assert.match(result.message, /没找到对应的那笔消费，单独记了一条$/);
+    assert.equal(d.store.transactions.length, 3);
+    const record = d.store.transactions[2];
+    assert.equal(record.kind, "rebate");
+    assert.equal(record.cardId, "icbc-travel-visa-gold");
+    assert.equal(needsGuess(record), false);
+    assert.ok(d.store.transactions.slice(0, 2).every((t) => !t.rebate));
+
+    const after = progress(d);
+    assert.deepEqual(after.usage, before.usage);
+    const row = toRecord(record, after.perTxn[record.id]);
+    assert.equal(row.rebate, true);
+    assert.equal(row.cashbackNote, "返利到账，没找到对应的那笔消费");
+  });
+
+  test("7 天以前的消费不配：返现一般几天内到", async () => {
+    const d = deps();
+    await ingestSms({ text: buy("85.00"), time: at("12:00", "2026-11-27") }, d);
+    const result = await ingestSms(
+      { text: rebate("1.70"), time: at("16:03") },
+      d,
+    );
+    assert.ok(result.ok && result.outcome === "rebate_unmatched");
+    assert.equal(d.store.transactions[0].rebate, undefined);
+  });
+
+  test("同一条返利短信发了两次：只记一次", async () => {
+    const d = deps();
+    await ingestSms({ text: buy("85.00"), time: at("12:00", "2026-12-03") }, d);
+    await ingestSms({ text: rebate("1.70"), time: at("16:03") }, d);
+    const again = await ingestSms(
+      { text: rebate("1.70"), time: at("16:04") },
+      d,
+    );
+    assert.ok(again.ok && again.outcome === "duplicate");
+    assert.equal(d.store.transactions.length, 1);
+
+    // 没配上的那种也一样
+    const e = deps();
+    await ingestSms({ text: rebate("1.70"), time: at("16:03") }, e);
+    const twice = await ingestSms(
+      { text: rebate("1.70"), time: at("16:04") },
+      e,
+    );
+    assert.ok(twice.ok && twice.outcome === "duplicate");
+    assert.equal(e.store.transactions.length, 1);
+  });
+
+  test("规则认得出返利短信 S3，不调模型", async () => {
+    const d = deps();
+    const result = await ingestSms({ text: S3, time: at("16:03") }, d);
+    assert.ok(result.ok && result.outcome === "rebate_unmatched");
+    assert.equal(d.calls.length, 0);
   });
 });

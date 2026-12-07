@@ -127,12 +127,17 @@ export async function handleSms(
     (result.outcome === "added" || result.outcome === "matched")
   )
     await fillCategory(checked.store, result.transaction, deps.guessCategory);
-  return json(result.outcome === "added" ? 201 : 200, {
-    ok: true,
-    outcome: result.outcome,
-    id: result.transaction?.id ?? null,
-    status: result.transaction?.status ?? null,
-    cardId: result.transaction?.cardId ?? null,
-    message: result.message,
-  });
+  return json(
+    result.outcome === "added" || result.outcome === "rebate_unmatched"
+      ? 201
+      : 200,
+    {
+      ok: true,
+      outcome: result.outcome,
+      id: result.transaction?.id ?? null,
+      status: result.transaction?.status ?? null,
+      cardId: result.transaction?.cardId ?? null,
+      message: result.message,
+    },
+  );
 }

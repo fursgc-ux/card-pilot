@@ -35,11 +35,12 @@ const STATUS_STYLE: Record<TransactionStatus, string> = {
   reconciled: "bg-emerald-50 text-emerald-700",
 };
 
-// 绿色＝返现，红色＝没报名，灰色＝没有或还不确定（界面规范第 8 节的颜色含义）
+// 绿色＝返现，红色＝没报名、对不上，灰色＝没有或还不确定（界面规范第 8 节的颜色含义）
 const CASHBACK_STYLE: Record<CashbackKind, string> = {
   expected: "text-emerald-600",
   received: "text-emerald-600",
   missed: "text-red-600",
+  mismatch: "text-red-600",
   none: "text-slate-400",
   unknown: "text-slate-400",
 };
@@ -103,9 +104,7 @@ function ClaimActions({
         </button>
         <button
           type="button"
-          onClick={() =>
-            sure ? run(() => onDelete(tx.id)) : setSure(true)
-          }
+          onClick={() => (sure ? run(() => onDelete(tx.id)) : setSure(true))}
           disabled={saving}
           className={`h-10 shrink-0 rounded-full px-4 text-sm font-medium disabled:opacity-40 ${
             sure ? "bg-red-600 text-white" : "bg-slate-100 text-slate-700"
@@ -202,8 +201,10 @@ export default function TransactionList({
                 <p className="truncate text-sm font-medium text-slate-900">
                   {tx.merchant}
                 </p>
-                <p className="shrink-0 text-sm font-semibold tabular-nums">
-                  {tx.refund ? "−" : ""}
+                <p
+                  className={`shrink-0 text-sm font-semibold tabular-nums ${tx.rebate ? "text-emerald-600" : ""}`}
+                >
+                  {tx.refund ? "−" : tx.rebate ? "+" : ""}
                   {formatMoney(tx.spend)}
                 </p>
               </div>

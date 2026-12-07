@@ -29,6 +29,7 @@ import type { CampaignProgress, CashbackKind } from "../types";
 import { labelKey } from "./card-match";
 import { categoryOf, type CategoryInfo } from "./category";
 import { openClaim } from "./claims";
+import { rebateNote } from "./rebate";
 import { seenBy, type Transaction } from "./types";
 
 export interface ProgressInput {
@@ -45,6 +46,7 @@ export interface TxnCashback {
   kind: CashbackKind;
   note: string;
   counted?: string[]; // 这笔算进了哪几个活动（usageKey，和进度卡片的 id 一样）；对话里说额度还剩多少时用
+  expected?: Money; // 按规则这笔预计返多少（人民币），返利短信核对时用（M5 第 2 小步）
 }
 
 export interface ProgressResult {
@@ -400,6 +402,14 @@ export function computeProgress(input: ProgressInput): ProgressResult {
   );
 
   for (const tx of sorted) {
+    // 没配上消费的返利到账（M5 第 2 小步）：不是消费，不进活动进度
+    if (tx.kind === "rebate") {
+      perTxn[tx.id] = {
+        kind: "received",
+        note: "返利到账，没找到对应的那笔消费",
+      };
+      continue;
+    }
     if (openClaim(tx)) {
       perTxn[tx.id] = {
         kind: "unknown",
@@ -468,9 +478,20 @@ export function computeProgress(input: ProgressInput): ProgressResult {
         });
     entries.push(...made);
     done.push({ tx, made, refunded: 0 });
+    const expected: Money = {
+      amount: option.rewards.reduce(
+        (sum, line) => sum + convert(line.amount, "CNY", fx).amount,
+        0,
+      ),
+      currency: "CNY",
+    };
+    // 银行实际返了（工行返利短信，M5 第 2 小步）：说明换成"已返多少、和预计对不对得上"。
+    // 项目主人定：进度照规则算，不按实际到账改，对不上的标红等核对
     perTxn[tx.id] = {
       ...purchaseNote(option.rewards, option.others, info, joined),
+      ...(tx.rebate ? rebateNote(expected, tx.rebate, fx) : {}),
       counted: option.rewards.map(keyOf),
+      expected,
     };
   }
 

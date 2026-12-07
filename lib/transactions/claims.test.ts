@@ -37,6 +37,7 @@ function deps(store: MemoryTransactionStore, now = NOW) {
     now,
     newId: () => `tx-${++n}`,
     readSms: async () => null,
+    progress: ownerProgressContext("2026-12-05", fallbackFx),
   };
 }
 

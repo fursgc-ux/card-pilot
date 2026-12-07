@@ -2,7 +2,7 @@
 // - 和已有的 Apple Pay（或手动补录）那笔对上了：标成"已确认"；
 // - 对不上：新建一笔，来源是短信；
 // - 预授权（金额以最终入账为准）、模型读的：都先记"待确认"；
-// - 返利短信（工行"收入（消费返利）"）：认出来但先不记，返现核对是 M5 的事。
+// - 返利短信（工行"收入（消费返利）"）：配回对应的那笔消费，和预计返的对一对（M5 第 2 小步，lib/transactions/rebate.ts）。
 // 原文只在这里读一遍，不存、不进日志。
 
 import type { CardRecord } from "../card-schema";
@@ -12,6 +12,9 @@ import { matchCard } from "./card-match";
 import { claimMessage, findClaim, mergeIntoClaim } from "./claims";
 import { findPartner } from "./match";
 import { localDateTime } from "./parse";
+import { computeProgress } from "./progress";
+import { pickRebateTarget, rebateCandidates, rebateNote } from "./rebate";
+import type { ProgressContext } from "./service";
 import {
   checkReading,
   parseByRules,
@@ -21,7 +24,7 @@ import {
   type SmsReader,
 } from "./sms";
 import type { TransactionStore } from "./store";
-import { seenBy, type Transaction } from "./types";
+import { seenBy, type Rebate, type Transaction } from "./types";
 
 export interface SmsInput {
   text?: unknown; // 短信原文
@@ -36,12 +39,19 @@ export interface SmsDeps {
   now: Date;
   newId: () => string;
   readSms: SmsReader; // 规则认不出时的兜底（DeepSeek）
+  progress: ProgressContext; // 返利短信要知道每笔预计返多少（M5 第 2 小步）
 }
 
 export type SmsResult =
   | {
       ok: true;
-      outcome: "matched" | "added" | "duplicate" | "skipped";
+      outcome:
+        | "matched"
+        | "added"
+        | "duplicate"
+        | "rebate_matched" // 返利配上了，和预计一致：那笔标已核对
+        | "rebate_mismatch" // 返利配上了，但和预计对不上：标红等用户核对
+        | "rebate_unmatched"; // 返利没找到对应的消费：单独记一条
       transaction: Transaction | null;
       message: string;
     }
@@ -94,22 +104,22 @@ export async function ingestSms(
     };
 
   const short = SHORT[parsed.bank] ?? parsed.bank;
-  if (parsed.kind === "cashback")
-    return {
-      ok: true,
-      outcome: "skipped",
-      transaction: null,
-      message: `认出是${short}返利到账 ${formatMoney(parsed.amount)}，返现核对还没做（M5），先不记`,
-    };
-
   const { date, time } = localDateTime(input.time, deps.now);
   const cardLabel = `${parsed.bank} 尾号${parsed.tail}`;
   const remembered = await deps.store.cardLabels(deps.userId);
   const cardId = matchCard(cardLabel, deps.userCards, remembered);
   const card = deps.userCards.find((c) => c.id === cardId);
+  const all = await deps.store.list(deps.userId);
+
+  if (parsed.kind === "cashback")
+    return ingestRebate(
+      parsed,
+      { date, time, cardId, cardLabel, all, short },
+      deps,
+    );
+
   const kind = parsed.kind === "refund" ? "refund" : "purchase";
   const preauth = parsed.kind === "preauth";
-  const all = await deps.store.list(deps.userId);
 
   // 同一条短信发了两次（快捷指令重跑）：两分钟内、同尾号同金额同一天，只记一次
   const repeat = all.find(
@@ -248,5 +258,133 @@ export async function ingestSms(
     message: `已记下${short}短信里的一笔：${transaction.merchant} ${formatMoney(transaction.amount)}${
       card ? "" : "，没认出是哪张卡，到交易页选一下"
     }${transaction.status === "pending" ? "（待确认）" : ""}`,
+  };
+}
+
+// 返利短信（M5 第 2 小步）：配回对应的那笔消费，和预计返的比一比。规则见 lib/transactions/rebate.ts
+async function ingestRebate(
+  parsed: ParsedSms,
+  where: {
+    date: string;
+    time: string | null;
+    cardId: string | null;
+    cardLabel: string;
+    all: Transaction[];
+    short: string;
+  },
+  deps: SmsDeps,
+): Promise<SmsResult> {
+  const { date, time, cardId, cardLabel, all, short } = where;
+  const fx = deps.progress.fx;
+  const got = formatMoney(parsed.amount);
+
+  // 同一条返利短信发了两次（快捷指令重跑）：同一家、同尾号、同金额、同一天、两分钟内，只记一次
+  const same = (
+    r: Omit<Rebate, "bank" | "tail"> & { bank?: string; tail?: string },
+  ) => {
+    const a = minutesOf(r.localTime);
+    const b = minutesOf(time);
+    return (
+      r.bank === parsed.bank &&
+      r.tail === parsed.tail &&
+      r.localDate === date &&
+      r.amount.amount === parsed.amount.amount &&
+      r.amount.currency === parsed.amount.currency &&
+      a !== null &&
+      b !== null &&
+      Math.abs(a - b) <= DUPLICATE_MINUTES
+    );
+  };
+  const repeat = all.find(
+    (t) =>
+      (t.rebate && same(t.rebate)) ||
+      (t.kind === "rebate" && same({ ...t, ...t.sms, localTime: t.localTime })),
+  );
+  if (repeat)
+    return {
+      ok: true,
+      outcome: "duplicate",
+      transaction: repeat,
+      message: `这条${short}返利短信已经记过了：${got}`,
+    };
+
+  const at = deps.now.toISOString();
+  const rebate: Rebate = {
+    amount: parsed.amount,
+    localDate: date,
+    localTime: time,
+    bank: parsed.bank,
+    tail: parsed.tail,
+  };
+  // 每笔预计返多少：和交易页同一套算法（按规则、按顺序算到这笔为止的额度）
+  const { perTxn } = computeProgress({ ...deps.progress, transactions: all });
+  const expectedOf = (tx: Transaction) => perTxn[tx.id]?.expected;
+  const target = pickRebateTarget(
+    rebateCandidates(all, cardId, date),
+    parsed.amount,
+    expectedOf,
+    fx,
+  );
+
+  if (target) {
+    const { tx, fits } = target;
+    const { note } = rebateNote(expectedOf(tx), rebate, fx);
+    const updated: Transaction = {
+      ...tx,
+      rebate,
+      status: fits ? "reconciled" : tx.status,
+      history: [
+        ...tx.history,
+        {
+          at,
+          what: fits
+            ? `${short}返利短信到账 ${got}，和预计一致，标为已核对`
+            : `${short}返利短信到账 ${got}，和预计对不上，等用户核对`,
+        },
+      ],
+    };
+    await deps.store.update(updated);
+    return {
+      ok: true,
+      outcome: fits ? "rebate_matched" : "rebate_mismatch",
+      transaction: updated,
+      message: fits
+        ? `${short}返利对上了：${tx.merchant} ${formatMoney(tx.amount)} ${note}，已核对`
+        : `${short}返利到账，对应 ${tx.merchant} ${formatMoney(tx.amount)}：${note}`,
+    };
+  }
+
+  const record: Transaction = {
+    id: deps.newId(),
+    userId: deps.userId,
+    cardId,
+    cardLabel,
+    merchant: `${short}消费返利`,
+    amount: parsed.amount,
+    localDate: date,
+    localTime: time,
+    kind: "rebate",
+    source: "sms",
+    seenBy: ["sms"],
+    sms: {
+      bank: parsed.bank,
+      tail: parsed.tail,
+      preauth: false,
+      byModel: parsed.byModel,
+    },
+    status: "confirmed",
+    history: [
+      {
+        at,
+        what: `${short}返利短信到账 ${got}，${cardId ? "7 天内没找到对得上的消费" : `没认出${cardLabel}是哪张卡`}，单独记一条`,
+      },
+    ],
+  };
+  await deps.store.add(record);
+  return {
+    ok: true,
+    outcome: "rebate_unmatched",
+    transaction: record,
+    message: `${short}返利到账 ${got}，没找到对应的那笔消费，单独记了一条${cardId ? "" : "（没认出是哪张卡，到交易页选一下）"}`,
   };
 }

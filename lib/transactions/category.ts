@@ -40,6 +40,8 @@ export function categoryOf(tx: Transaction): CategoryInfo {
 
 // 还需不需要猜：表里没有，这个商户名也还没猜过
 export function needsGuess(tx: Transaction): boolean {
+  // 返利到账（M5 第 2 小步）不是在哪家店花的钱，不用猜类别
+  if (tx.kind === "rebate") return false;
   return (
     !lookupCategory(tx.merchant) && tx.categoryGuess?.merchant !== tx.merchant
   );

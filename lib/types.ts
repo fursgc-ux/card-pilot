@@ -60,13 +60,10 @@ export interface CampaignProgress {
 }
 
 // 这笔交易的返现属于哪种情况，决定页面上用什么颜色显示
-// expected 预计会返 / received 已到账 / missed 没报名所以没返（红色）/ none 没有返现 / unknown 还没算出来
+// expected 预计会返 / received 已到账 / missed 没报名所以没返（红色）/ mismatch 已到账但和预计对不上（红色，等用户核对）
+// none 没有返现 / unknown 还没算出来
 export type CashbackKind =
-  | "expected"
-  | "received"
-  | "missed"
-  | "none"
-  | "unknown";
+  "expected" | "received" | "missed" | "mismatch" | "none" | "unknown";
 
 // chat：用户在对话里说"刚刚刷了"、当天又没找到这笔的记账时，先替他记下，等 Apple Pay 或短信对上（M4 第 5 小步）
 export type TransactionSource = "apple_pay" | "sms" | "manual" | "chat";
@@ -83,6 +80,7 @@ export interface TransactionRecord {
   cardId: string | null; // 自动记账认不出是哪张卡时为空，等用户选
   cardLabel?: string; // 钱包里的卡名：认不出卡时给用户看，帮他想起是哪张
   refund?: boolean;
+  rebate?: boolean; // 一条没配上消费的返利到账（M5 第 2 小步）：金额前面加"+"
   source: TransactionSource;
   sources?: TransactionSource[]; // 报过这笔的所有来源（Apple Pay 和短信对上时两个都有）
   status: TransactionStatus;

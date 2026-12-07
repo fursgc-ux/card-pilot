@@ -39,6 +39,7 @@ export function toRecord(
     cardId: tx.cardId,
     cardLabel: tx.cardLabel,
     refund: tx.kind === "refund",
+    ...(tx.kind === "rebate" ? { rebate: true } : {}),
     source: tx.source,
     sources: seenBy(tx),
     status: tx.status,

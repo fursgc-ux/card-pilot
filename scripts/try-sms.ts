@@ -62,7 +62,16 @@ const CASES: { label: string; path: string; body: Record<string, unknown> }[] =
       },
     },
     {
-      label: "工行返利短信（应该认出来、先不记）",
+      label: "工行短信：Coles 消费 A$85.00（应该新建、已确认）",
+      path: "sms",
+      body: {
+        text: "您尾号7731信用卡12月05日12:00POS支出(消费COLES 0123 STH MELBOUR)85.00澳大利亚元。【工商银行】",
+        time: at("12:00"),
+      },
+    },
+    {
+      label:
+        "工行返利短信 A$1.70，就是上面那笔的 2%（应该配上、标已核对，M5 第 2 小步）",
       path: "sms",
       body: {
         text: "您尾号7731信用卡12月05日16:03收入（消费返利）1.70澳大利亚元。【工商银行】",
