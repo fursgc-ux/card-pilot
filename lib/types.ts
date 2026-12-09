@@ -109,8 +109,17 @@ export type MatchResult =
 // 用户对需要确认的那几笔做的选择
 // not_yet 返现还没到账 / out_of_scope 这家不在活动范围 / add 补进交易记录 / ignore 忽略
 // wait 还没入账、等等再看 / remove 记错了、删掉这笔（这两个给 record_only，项目主人定 2026-12-09）
+// accept 这笔就是不返：额度满了、资金池用完、报名前刷的（M5 第 5 小步，和"不在活动范围"分开：不用记住这家店）
 export type ReconcileDecision =
-  "not_yet" | "out_of_scope" | "add" | "ignore" | "wait" | "remove";
+  "not_yet" | "out_of_scope" | "add" | "ignore" | "wait" | "remove" | "accept";
+
+// 返现少了，代码查出来的可能原因（M5 第 5 小步，项目主人定 2026-12-09：代码按顺序查，模型不判断）
+// cap 额度满了 / timing 还在到账期 / quota 活动资金池、名额用完 / enroll 报名前刷的不算 / category 这家店类别可能不算
+export type ShortfallKind = "cap" | "timing" | "quota" | "enroll" | "category";
+export interface ShortfallReason {
+  kind: ShortfallKind;
+  text: string;
+}
 
 export interface ReconcileItem {
   id: string;
@@ -123,6 +132,8 @@ export interface ReconcileItem {
   note: string; // 原因推测或补充说明
   txId?: string; // 对应哪条交易记录（漏记的没有）：第 5 小步按它改记录
   campaignTitle?: string; // 这笔算在哪个活动里（返现对不上、选"不在活动范围"时用）
+  // 返现比预计少（没到或只到一部分）时才有：可能的原因，最可能的排第一；一条都查不出来就是空的
+  reasons?: ShortfallReason[];
 }
 
 // 一次核对报告：截图识别出的字段 + 匹配结果。截图本身不保存

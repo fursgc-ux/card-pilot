@@ -22,11 +22,20 @@ function optionsFor(item: ReconcileItem): Option[] {
       { value: "wait", label: "还没入账，等等再看" },
       { value: "remove", label: "记错了，删掉" },
     ];
-  if (!item.expectedCashback) return [{ value: "ignore", label: "知道了" }]; // 预计不返、银行却返了
-  return [
-    { value: "not_yet", label: "返现还没到账" },
-    { value: "out_of_scope", label: "这家不在活动范围" },
-  ];
+  // 返少了（M5 第 5 小步）：三个选项，代码查出的最可能原因对应的那个排第一。
+  // 到账期 → 还没到账；额度、资金池、报名 → 这笔不返；类别 → 不在活动范围
+  if (item.reasons) {
+    const all: Option[] = [
+      { value: "not_yet", label: "还没到账" },
+      { value: "accept", label: "这笔不返" },
+      { value: "out_of_scope", label: "不在活动范围" },
+    ];
+    const kind = item.reasons[0]?.kind;
+    const lead = kind === "category" ? "out_of_scope" : !kind || kind === "timing" ? "not_yet" : "accept";
+    return [all.find((o) => o.value === lead)!, ...all.filter((o) => o.value !== lead)];
+  }
+  // 返多了、预计不返却返了：没什么要选的，知道就行
+  return [{ value: "ignore", label: "知道了" }];
 }
 
 const TAGS: Record<Exclude<ReconcileItem["result"], "match">, { text: string; style: string }> = {
@@ -34,6 +43,8 @@ const TAGS: Record<Exclude<ReconcileItem["result"], "match">, { text: string; st
   missing_record: { text: "漏记", style: "bg-sky-50 text-sky-700" },
   record_only: { text: "账单上没有", style: "bg-slate-100 text-slate-600" },
 };
+
+const COLS: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
 
 // 返现那一小行：预计返多少、账单返了多少
 function cashbackLine(item: ReconcileItem): string {
@@ -65,7 +76,7 @@ export default function ConfirmItem({ item, decision, onDecide }: Props) {
 
       <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">{item.note}</p>
 
-      <div className={`mt-2.5 grid gap-2 ${options.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+      <div className={`mt-2.5 grid gap-2 ${COLS[options.length] ?? "grid-cols-2"}`}>
         {options.map((option) => {
           const selected = decision === option.value;
           return (

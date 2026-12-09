@@ -15,13 +15,15 @@ import { convert, type FxTable } from "../fx";
 import { formatMoney, type Money } from "../money";
 import { unmatchedClaim, waitingClaim } from "../transactions/claims";
 import type { TxnCashback } from "../transactions/progress";
-import { rebateFits, rebateNote } from "../transactions/rebate";
+import { REBATE_DAYS, rebateFits } from "../transactions/rebate";
 import type { Transaction } from "../transactions/types";
-import type { ReconcileItem, ReconcileReport } from "../types";
+import type { ReconcileItem, ReconcileReport, ShortfallReason } from "../types";
+import type { CampaignRecord } from "../card-schema";
+import { shortfallReasons } from "./reasons";
 import type { StatementRow } from "./types";
 
 export const SPEND_DAYS = 3;
-export const CASHBACK_DAYS = 7;
+export const CASHBACK_DAYS = REBATE_DAYS; // 7 天，和工行返利短信一样
 const FX_TOLERANCE = 0.03;
 
 export interface ReconcileInput {
@@ -29,7 +31,7 @@ export interface ReconcileInput {
   rows: StatementRow[]; // 几张截图合并后的（merge.ts）
   transactions: Transaction[]; // 用户所有的记录
   perTxn: Record<string, TxnCashback>; // 每笔按规则预计返多少（computeProgress）
-  campaigns: { id: string; title: string }[]; // 说明"算在哪个活动"用
+  campaigns: CampaignRecord[]; // 说明"算在哪个活动"、查返现少了的原因用
   fx: FxTable;
   now: Date;
   unread?: number; // 有几张截图没读出来
@@ -155,6 +157,10 @@ export function reconcileStatement(input: ReconcileInput): ReconcileReport {
   }
 
   // 3. 出报告
+  // 账单上有、记录里没有的消费：查"额度是不是被它们占了"用
+  const unrecorded = spendRows
+    .filter(({ i }) => !usedRows.has(i))
+    .map(({ row }) => row);
   const titleOf = (key: string) =>
     campaigns.find((c) => c.id === key.split(":")[0])?.title ?? key;
   const items: ReconcileItem[] = [];
@@ -208,33 +214,43 @@ export function reconcileStatement(input: ReconcileInput): ReconcileReport {
       : undefined;
     let result: ReconcileItem["result"] = "match";
     let note: string;
+    let reasons: ShortfallReason[] | undefined;
     if (expected && actual && rebateFits(expected, actual, fx))
       note = "返现到账，和预计一致";
-    else if (expected && !actual) {
+    else if (expected && (!actual || cny(actual, fx) < expected.amount)) {
+      // 返少了：没到、只到了一部分、或者金额少了。代码查可能的原因（reasons.ts）
       result = "mismatch";
-      note =
-        "账单上还没看到这笔的返现。返现一般晚几天到；也可能银行没把这家算进活动范围。";
-    } else if (expected && actual) {
-      result = "mismatch";
-      note =
-        left.length > 0
+      const missing = left.length > 0 ? left : (info?.expectedLines ?? []);
+      reasons = shortfallReasons({
+        tx,
+        missing,
+        campaigns,
+        transactions,
+        perTxn,
+        unrecorded,
+        lastDate: last,
+        fx,
+      });
+      const head = !actual
+        ? "账单上还没看到这笔的返现。"
+        : left.length > 0
           ? `已返 ${formatMoney(actual)}，${left.map((l) => titleOf(l.key)).join("、")}的 ${formatMoney(
               addUp(
                 left.map((l) => l.amount),
                 fx,
               )!,
             )} 还没看到。`
-          : rebateNote(
-              expected,
-              {
-                amount: actual,
-                localDate: "",
-                localTime: null,
-                bank: "",
-                tail: "",
-              },
-              fx,
-            ).note;
+          : `已返 ${formatMoney(actual)}，预计 ${formatMoney(expected)}，少了约 ${formatMoney(yuan(expected.amount - cny(actual, fx)))}。`;
+      note =
+        head +
+        (reasons.length === 0
+          ? "查不出是额度、到账期还是报名的事；可以等下次账单再看，一直不到就可能是银行没把这家算进活动范围。"
+          : `最可能：${reasons[0].text}。` +
+            (reasons[1] ? `也可能：${reasons[1].text}。` : ""));
+    } else if (expected && actual) {
+      result = "mismatch";
+      const diff = cny(actual, fx) - expected.amount;
+      note = `已返 ${formatMoney(actual)}，预计 ${formatMoney(expected)}，多了约 ${formatMoney(yuan(diff))}，可能是规则少算了。`;
     } else if (actual) {
       result = "mismatch";
       note = `预计这笔没有返现，账单上却返了 ${formatMoney(actual)}，可能是规则漏算了。`;
@@ -251,6 +267,7 @@ export function reconcileStatement(input: ReconcileInput): ReconcileReport {
           ? "这笔消费在更早的账单里，返现在这几张截图里。"
           : "") + note,
       ...(campaignTitle ? { campaignTitle } : {}),
+      ...(reasons ? { reasons } : {}),
     });
   }
 

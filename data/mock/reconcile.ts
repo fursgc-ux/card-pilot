@@ -1,5 +1,5 @@
 // 示例核对报告（"用示例账单试试"）：假装从一张建行 11 月账单截图里识别出了 4 笔。
-// M5 第 4 小步起，没返现的那一栏是 null（以前写 ¥0），和真核对报告一样。
+// M5 第 4 小步起，没返现的那一栏是 null（以前写 ¥0），和真核对报告一样；第 5 小步起，返少了的那笔带代码查出的原因。
 // 和交易页的数据对得上：预计返现合计 ¥13.63 = Woolworths ¥9.87 + PAFU ¥3.76 + DELICIOUS FOODCRAFT ¥0。
 
 import type { ReconcileReport } from "@/lib/types";
@@ -17,7 +17,17 @@ export const mockReport: ReconcileReport = {
       expectedCashback: { amount: 987, currency: "CNY" },
       actualCashback: null,
       result: "mismatch",
-      note: "账单上没有这笔的返现。可能是返现还没到账，也可能银行没把这家算进活动范围。",
+      note: '账单上还没看到这笔的返现。最可能："境外餐饮商超笔笔 5% 返现"每月资金池 25 万元，用完即止，这笔可能没赶上。也可能："境外餐饮商超笔笔 5% 返现"要先报名，报名之前刷的不算。',
+      reasons: [
+        {
+          kind: "quota",
+          text: '"境外餐饮商超笔笔 5% 返现"每月资金池 25 万元，用完即止，这笔可能没赶上',
+        },
+        {
+          kind: "enroll",
+          text: '"境外餐饮商超笔笔 5% 返现"要先报名，报名之前刷的不算',
+        },
+      ],
     },
     {
       id: "r2",

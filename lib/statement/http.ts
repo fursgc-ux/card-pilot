@@ -3,6 +3,7 @@
 // 截图只在这次请求的内存里：不存盘、不进日志；日志只记几张图、读出几行、报告几项。
 // 这一步只出报告，不改记录（第 5 小步再按用户的确认改）。
 
+import type { CampaignRecord } from "../card-schema";
 import { computeProgress } from "../transactions/progress";
 import type { ProgressContext } from "../transactions/service";
 import type { TransactionStore } from "../transactions/store";
@@ -22,7 +23,7 @@ export interface ReconcileDeps {
   userId: string;
   cardIds: string[]; // 用户的卡：只能核对这几张
   progress: ProgressContext; // 每笔预计返多少，和交易页同一套
-  campaigns: { id: string; title: string }[];
+  campaigns: CampaignRecord[];
   now: Date;
 }
 

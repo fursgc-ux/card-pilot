@@ -5,6 +5,7 @@ import type {
   ReconcileDecision,
   ReconcileItem,
   ReconcileReport,
+  ShortfallKind,
 } from "./types";
 
 function sumCny(values: Money[]): Money {
@@ -63,6 +64,15 @@ export function allDecided(
     .every((item) => decisions[item.id] !== undefined);
 }
 
+// 选"这笔不返"时说的原因：只有额度、资金池、报名这几种是"银行没错、就是不返"
+const WHY: Record<ShortfallKind, string> = {
+  cap: "额度满了",
+  quota: "资金池用完了",
+  enroll: "报名前刷的",
+  timing: "",
+  category: "",
+};
+
 // 还没返的那部分：一行返现都没到的是预计的全部；只返了一部分（两个活动只返了一个）的是差额。
 // 返的是澳元（中行）没法直接和人民币的预计相减，就不写数
 function owed(item: ReconcileItem): string {
@@ -107,6 +117,13 @@ export function outcomeLines(
       const campaign = item.campaignTitle ?? report.campaignTitle ?? "这个活动";
       lines.push(
         `记住了：${item.merchant} 不在"${campaign}"范围，以后推荐不再算这家的返现，本月预计返现${expected ? `减少 ${expected}` : "相应减少"}`,
+      );
+    } else if (decision === "accept") {
+      // 这笔就是不返：额度满了、资金池用完、报名前刷的（M5 第 5 小步）
+      const reason = item.reasons?.find((r) => WHY[r.kind]);
+      const why = reason ? WHY[reason.kind] : "银行没返";
+      lines.push(
+        `${item.merchant} ${item.actualCashback ? "还差" : ""}的${expected ? ` ${expected} ` : ""}返现不等了（${why}），这笔按银行实际返的算`,
       );
     } else if (decision === "add") {
       lines.push(

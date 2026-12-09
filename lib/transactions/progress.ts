@@ -57,7 +57,7 @@ export interface ProgressResult {
   progress: CampaignProgress[]; // 交易页上的活动进度卡片
 }
 
-type Period = Exclude<CapPer, "笔">;
+export type Period = Exclude<CapPer, "笔">;
 const PERIODS: Period[] = ["周", "月", "季", "年", "活动期"];
 const SPEND_PERIODS = ["月", "季", "活动期"] as const;
 
@@ -112,8 +112,8 @@ type TotalsByKey = Map<string, Partial<Record<Period, Totals>>>;
 const zero = (currency: Currency): Money => ({ amount: 0, currency });
 const cny = (amount: number): Money => ({ amount, currency: "CNY" });
 
-// 周从周一开始（银行说的"自然周"）
-function periodId(per: Period, date: string): string {
+// 周从周一开始（银行说的"自然周"）。账单核对查"额度满了"时也用（lib/statement/reasons.ts）
+export function periodId(per: Period, date: string): string {
   switch (per) {
     case "周": {
       const d = new Date(`${date}T00:00:00Z`);
@@ -193,7 +193,7 @@ function howPaid(
 }
 
 // 先按日期、时间排；没有时间的（手动补录）排在当天最后；再按记入的先后
-const orderKey = (t: Transaction) =>
+export const orderKey = (t: Transaction) =>
   `${t.localDate} ${t.localTime ?? "23:59"} ${t.history[0]?.at ?? ""}`;
 
 const sumCny = (lines: RewardLine[]) =>

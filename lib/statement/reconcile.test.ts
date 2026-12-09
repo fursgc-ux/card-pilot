@@ -219,7 +219,7 @@ describe("返现那几行配消费", () => {
     const item = itemOf(r, a)!;
     assert.equal(item.result, "mismatch");
     assert.deepEqual(item.actualCashback, cny(5000));
-    assert.match(item.note, /^已返 ¥50\.00，.+的 ¥20\.00 还没看到。$/);
+    assert.match(item.note, /^已返 ¥50\.00，.+的 ¥20\.00 还没看到。/);
     assert.ok(item.campaignTitle && !item.campaignTitle.includes("、")); // 只是没返的那一个活动
     assert.match(
       outcomeLines(r, { [item.id]: "not_yet" })[0],
@@ -227,12 +227,16 @@ describe("返现那几行配消费", () => {
     );
   });
 
-  test("一行返现都没有：对不上，实际返现是空的，说一般晚几天到", () => {
+  test("一行返现都没有：对不上，实际返现是空的；截图最后一天就是刷卡那天，最可能是还没到", () => {
     const a = tx();
     const item = itemOf(check([row()], [a]), a)!;
     assert.equal(item.result, "mismatch");
     assert.equal(item.actualCashback, null);
-    assert.match(item.note, /晚几天到/);
+    assert.equal(item.reasons?.[0].kind, "timing");
+    assert.match(
+      item.note,
+      /^账单上还没看到这笔的返现。最可能：这笔是截图里最后一天刷的/,
+    );
   });
 
   test("返多了或返少了：说差多少", () => {
@@ -288,6 +292,105 @@ describe("返现那几行配消费", () => {
       },
     });
     assert.equal(itemOf(check([row()], [a]), a)?.result, "match");
+  });
+});
+
+describe("返现少了：代码按顺序查原因（项目主人定，模型不判断）", () => {
+  const later = repayment("2026-12-20"); // 截图拍到 12 月 20 日，离刷卡十来天，不是到账期的事
+
+  test("账单上有几笔没记上的消费，加起来把建行 5% 每月 ¥100 的上限占满了：最可能是额度", () => {
+    const a = tx({ localDate: "2026-12-10" });
+    const r = check(
+      [
+        row({
+          date: "2026-12-02",
+          description: "WOOLWORTHS",
+          amount: cny(458000),
+          original: aud(100000),
+        }),
+        row({
+          date: "2026-12-05",
+          description: "COLES 0456",
+          amount: cny(687000),
+          original: aud(150000),
+        }),
+        row({ date: "2026-12-10" }),
+        later,
+      ],
+      [a],
+    );
+    const item = itemOf(r, a)!;
+    assert.equal(item.reasons?.[0].kind, "cap");
+    assert.match(
+      item.reasons![0].text,
+      /^账单上还有 2 笔没记上的消费（WOOLWORTHS、COLES 0456），要是也算进"境外餐饮商超笔笔 5% 返现"，12 月的上限 ¥100\.00 到这笔就不够了$/,
+    );
+    assert.match(
+      outcomeLines(r, { [item.id]: "accept" }).find((l) =>
+        l.startsWith("Coles"),
+      )!,
+      /^Coles 的 ¥70\.00 返现不等了（额度满了）/,
+    );
+  });
+
+  test("没记上的消费在这笔之后、或者加起来占不满上限：不说额度", () => {
+    const a = tx({ localDate: "2026-12-03" });
+    const r = check(
+      [
+        row({ date: "2026-12-03" }),
+        row({
+          date: "2026-12-08",
+          description: "WOOLWORTHS",
+          amount: cny(458000),
+          original: aud(100000),
+        }),
+        later,
+      ],
+      [a],
+    );
+    assert.ok(!itemOf(r, a)!.reasons?.some((x) => x.kind === "cap"));
+  });
+
+  test("活动写了资金池、要报名：都列进可能的原因，顺序是额度类在前、报名在后", () => {
+    const a = tx();
+    const kinds = itemOf(check([row(), later], [a]), a)!.reasons!.map(
+      (x) => x.kind,
+    );
+    assert.equal(kinds[0], "quota");
+    assert.ok(kinds.indexOf("enroll") > kinds.lastIndexOf("quota"));
+    assert.ok(!kinds.includes("timing"));
+  });
+
+  test("类别是模型猜的：放在最后，说清是猜的；类别是商户表里查到的不怀疑", () => {
+    const guessed = tx({
+      merchant: "Sunny Bistro",
+      categoryGuess: { merchant: "Sunny Bistro", category: "餐饮" },
+    });
+    const g = itemOf(check([row(), later], [guessed]), guessed)!;
+    assert.equal(g.reasons!.at(-1)?.kind, "category");
+    assert.match(g.reasons!.at(-1)!.text, /^这家店按餐饮算是模型猜的/);
+    const known = tx(); // Coles，表里是超市
+    assert.ok(
+      !itemOf(check([row(), later], [known]), known)!.reasons!.some(
+        (x) => x.kind === "category",
+      ),
+    );
+  });
+
+  test("一条都查不出来：照实说查不出，建议等下次账单", () => {
+    const a = tx();
+    const r = check([row(), later], [a], { campaigns: [] });
+    const item = itemOf(r, a)!;
+    assert.deepEqual(item.reasons, []);
+    assert.match(item.note, /查不出是额度、到账期还是报名的事/);
+  });
+
+  test("返多了不查原因，只让用户知道一声", () => {
+    const a = tx();
+    const item = itemOf(check([row(), cashback(9000)], [a]), a)!;
+    assert.equal(item.result, "mismatch");
+    assert.equal(item.reasons, undefined);
+    assert.match(item.note, /多了约 ¥20\.00/);
   });
 });
 
