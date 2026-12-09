@@ -1,29 +1,34 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import { toJpeg } from "@/lib/image";
 import { defaultDecisions, outcomeLines } from "@/lib/reconcile";
 import type { ReconcileReport } from "@/lib/types";
 import AnalyzingStep from "./AnalyzingStep";
 import DoneStep from "./DoneStep";
 import ReportStep from "./ReportStep";
-import UploadStep from "./UploadStep";
+import UploadStep, { MAX_SCREENS } from "./UploadStep";
 
 interface Props {
-  report: ReconcileReport; // Mock 阶段：不管上传什么，都返回这份示例报告
-  myCardIds: string[]; // 截图指引里按卡切换用
+  sample: ReconcileReport; // "用示例账单试试"用的示例报告
+  myCardIds: string[]; // 卡包里的卡：上传前从这里选
 }
 
 type Stage = "upload" | "analyzing" | "report" | "done";
 
-// Mock 阶段模拟每个识别环节的耗时
-const STEP_MS = 700;
+// 示例账单没有真的去读，按这个节奏把三个环节依次打勾
+const SAMPLE_STEP_MS = 700;
 
-// 核对页的四个阶段：上传 → 识别匹配 → 看报告并确认 → 完成
-export default function ReconcileFlow({ report, myCardIds }: Props) {
+// 核对页的四个阶段：选卡上传 → 识别匹配 → 看报告并确认 → 完成。
+// 真截图交给 /api/reconcile（M5 第 4 小步）：服务器读截图、和交易记录逐笔对，交回报告；这一步不改任何记录
+export default function ReconcileFlow({ sample, myCardIds }: Props) {
   const [stage, setStage] = useState<Stage>("upload");
+  const [cardId, setCardId] = useState<string | null>(myCardIds.length === 1 ? myCardIds[0] : null);
+  const [report, setReport] = useState<ReconcileReport>(sample);
   const [sourceLabel, setSourceLabel] = useState("");
   const [step, setStep] = useState(0);
-  const [decisions, setDecisions] = useState(() => defaultDecisions(report));
+  const [decisions, setDecisions] = useState(() => defaultDecisions(sample));
+  const [error, setError] = useState<string | null>(null);
   const timers = useRef<number[]>([]);
 
   // 离开页面时清掉还没触发的定时器
@@ -32,15 +37,58 @@ export default function ReconcileFlow({ report, myCardIds }: Props) {
     return () => pending.forEach((id) => window.clearTimeout(id));
   }, []);
 
-  function start(label: string) {
-    setSourceLabel(label);
+  const later = (ms: number, run: () => void) => timers.current.push(window.setTimeout(run, ms));
+
+  function show(next: ReconcileReport) {
+    setReport(next);
+    setDecisions(defaultDecisions(next));
+  }
+
+  function runSample() {
+    show(sample);
+    setError(null);
+    setSourceLabel("示例账单");
     setStep(0);
     setStage("analyzing");
-    timers.current.push(
-      window.setTimeout(() => setStep(1), STEP_MS),
-      window.setTimeout(() => setStep(2), STEP_MS * 2),
-      window.setTimeout(() => setStage("report"), STEP_MS * 3),
-    );
+    later(SAMPLE_STEP_MS, () => setStep(1));
+    later(SAMPLE_STEP_MS * 2, () => setStep(2));
+    later(SAMPLE_STEP_MS * 3, () => setStage("report"));
+  }
+
+  async function upload(files: File[]) {
+    if (!cardId) return;
+    if (files.length > MAX_SCREENS) {
+      setError(`一次最多 ${MAX_SCREENS} 张截图，挑本月那几屏就好`);
+      return;
+    }
+    setError(null);
+    setSourceLabel(`已选 ${files.length} 张截图 · 一般 5 秒左右`);
+    setStep(0); // 读截图要等模型，这一环一直转着，读完一起打勾
+    setStage("analyzing");
+
+    const form = new FormData();
+    form.set("cardId", cardId);
+    for (const [i, file] of files.entries()) {
+      // 压成 JPEG 再传；压不了（比如浏览器不支持）就传原图，太大了服务器会说
+      const jpeg = await toJpeg(file).catch(() => null);
+      form.append("images", jpeg ?? file, jpeg ? `screen-${i + 1}.jpg` : file.name);
+    }
+
+    let result: { ok?: boolean; error?: string; report?: ReconcileReport } | null = null;
+    try {
+      const response = await fetch("/api/reconcile", { method: "POST", body: form });
+      result = await response.json().catch(() => null);
+    } catch {
+      result = { error: "网络断了，检查一下再试" };
+    }
+    if (!result?.ok || !result.report) {
+      setError(result?.error ?? "核对没成功，稍后再试");
+      setStage("upload");
+      return;
+    }
+    show(result.report);
+    setStep(3);
+    later(400, () => setStage("report"));
   }
 
   function restart() {
@@ -49,7 +97,16 @@ export default function ReconcileFlow({ report, myCardIds }: Props) {
   }
 
   if (stage === "upload") {
-    return <UploadStep onStart={start} cardIds={myCardIds} defaultCardId={report.cardId} />;
+    return (
+      <UploadStep
+        cardIds={myCardIds}
+        cardId={cardId}
+        onPickCard={setCardId}
+        onFiles={upload}
+        onSample={runSample}
+        error={error}
+      />
+    );
   }
   if (stage === "analyzing") return <AnalyzingStep sourceLabel={sourceLabel} step={step} />;
   if (stage === "report") {
@@ -63,7 +120,5 @@ export default function ReconcileFlow({ report, myCardIds }: Props) {
       />
     );
   }
-  return (
-    <DoneStep lines={outcomeLines(report, decisions)} fieldCount={report.items.length} onRestart={restart} />
-  );
+  return <DoneStep lines={outcomeLines(report, decisions)} onRestart={restart} />;
 }

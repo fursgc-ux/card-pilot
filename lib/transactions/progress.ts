@@ -47,6 +47,8 @@ export interface TxnCashback {
   note: string;
   counted?: string[]; // 这笔算进了哪几个活动（usageKey，和进度卡片的 id 一样）；对话里说额度还剩多少时用
   expected?: Money; // 按规则这笔预计返多少（人民币），返利短信核对时用（M5 第 2 小步）
+  // 按活动拆开的预计返现（人民币）：一笔同时算进两个活动时，银行一般每个活动各返一行（M5 第 4 小步，账单核对用）
+  expectedLines?: { key: string; amount: Money }[];
 }
 
 export interface ProgressResult {
@@ -478,11 +480,12 @@ export function computeProgress(input: ProgressInput): ProgressResult {
         });
     entries.push(...made);
     done.push({ tx, made, refunded: 0 });
+    const expectedLines = option.rewards.map((line) => ({
+      key: keyOf(line),
+      amount: convert(line.amount, "CNY", fx),
+    }));
     const expected: Money = {
-      amount: option.rewards.reduce(
-        (sum, line) => sum + convert(line.amount, "CNY", fx).amount,
-        0,
-      ),
+      amount: expectedLines.reduce((sum, line) => sum + line.amount.amount, 0),
       currency: "CNY",
     };
     // 银行实际返了（工行返利短信，M5 第 2 小步）：说明换成"已返多少、和预计对不对得上"。
@@ -492,6 +495,7 @@ export function computeProgress(input: ProgressInput): ProgressResult {
       ...(tx.rebate ? rebateNote(expected, tx.rebate, fx) : {}),
       counted: option.rewards.map(keyOf),
       expected,
+      expectedLines,
     };
   }
 

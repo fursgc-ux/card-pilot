@@ -102,11 +102,15 @@ export interface AgentState {
 
 // 账单上的一笔和交易记录对比的结果：
 // match 一致 / mismatch 返现对不上 / missing_record 账单里有、交易记录里没有（漏记）
-export type MatchResult = "match" | "mismatch" | "missing_record";
+// record_only 交易记录里有、账单上没有（还没入账，或者记重了、记错卡了；M5 第 4 小步加的）
+export type MatchResult =
+  "match" | "mismatch" | "missing_record" | "record_only";
 
 // 用户对需要确认的那几笔做的选择
 // not_yet 返现还没到账 / out_of_scope 这家不在活动范围 / add 补进交易记录 / ignore 忽略
-export type ReconcileDecision = "not_yet" | "out_of_scope" | "add" | "ignore";
+// wait 还没入账、等等再看 / remove 记错了、删掉这笔（这两个给 record_only，项目主人定 2026-12-09）
+export type ReconcileDecision =
+  "not_yet" | "out_of_scope" | "add" | "ignore" | "wait" | "remove";
 
 export interface ReconcileItem {
   id: string;
@@ -114,15 +118,19 @@ export interface ReconcileItem {
   merchant: string;
   spend: Money;
   expectedCashback: Money | null; // 记录里预测的返现；漏记的交易没有预测
-  actualCashback: Money; // 账单上实际返的钱
+  actualCashback: Money | null; // 账单上实际返的钱；账单上还没看到返现就是 null
   result: MatchResult;
   note: string; // 原因推测或补充说明
+  txId?: string; // 对应哪条交易记录（漏记的没有）：第 5 小步按它改记录
+  campaignTitle?: string; // 这笔算在哪个活动里（返现对不上、选"不在活动范围"时用）
 }
 
 // 一次核对报告：截图识别出的字段 + 匹配结果。截图本身不保存
 export interface ReconcileReport {
   cardId: string;
-  period: string; // 账单月份，如 2026-11
-  campaignTitle: string;
+  period: string; // 账单月份，如 2026-11；真实核对是截图里最早到最晚的日期
+  campaignTitle?: string; // 示例报告用：整份报告都是一个活动
   items: ReconcileItem[];
+  totals?: { expected: Money; actual: Money }; // 预计、实际返现合计（人民币，服务器换算好；示例报告没有，前端自己加）
+  extras?: string[]; // 不用确认、只说一声的：没配上消费的返现、没算的还款手续费、没读出来的截图
 }

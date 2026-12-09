@@ -2,27 +2,52 @@ import { formatMoney } from "@/lib/money";
 import type { ReconcileDecision, ReconcileItem } from "@/lib/types";
 
 interface Props {
-  item: ReconcileItem; // 返现对不上，或者漏记的一笔
+  item: ReconcileItem; // 返现对不上、漏记、或者账单上没有的一笔
   decision: ReconcileDecision | undefined;
   onDecide: (decision: ReconcileDecision) => void;
 }
 
-// 不同情况给用户的两个选项
-const OPTIONS: Record<"mismatch" | "missing_record", { value: ReconcileDecision; label: string }[]> = {
-  mismatch: [
+type Option = { value: ReconcileDecision; label: string };
+
+// 不同情况给用户的选项
+function optionsFor(item: ReconcileItem): Option[] {
+  if (item.result === "missing_record")
+    return [
+      { value: "add", label: "补进交易记录" },
+      { value: "ignore", label: "忽略这笔" },
+    ];
+  if (item.result === "record_only")
+    // 项目主人定（2026-12-09）：列出来让用户选，不自动删
+    return [
+      { value: "wait", label: "还没入账，等等再看" },
+      { value: "remove", label: "记错了，删掉" },
+    ];
+  if (!item.expectedCashback) return [{ value: "ignore", label: "知道了" }]; // 预计不返、银行却返了
+  return [
     { value: "not_yet", label: "返现还没到账" },
     { value: "out_of_scope", label: "这家不在活动范围" },
-  ],
-  missing_record: [
-    { value: "add", label: "补进交易记录" },
-    { value: "ignore", label: "忽略这笔" },
-  ],
+  ];
+}
+
+const TAGS: Record<Exclude<ReconcileItem["result"], "match">, { text: string; style: string }> = {
+  mismatch: { text: "返现对不上", style: "bg-red-50 text-red-600" },
+  missing_record: { text: "漏记", style: "bg-sky-50 text-sky-700" },
+  record_only: { text: "账单上没有", style: "bg-slate-100 text-slate-600" },
 };
+
+// 返现那一小行：预计返多少、账单返了多少
+function cashbackLine(item: ReconcileItem): string {
+  if (item.result !== "mismatch") return "";
+  const want = item.expectedCashback ? `预计返 ${formatMoney(item.expectedCashback)}` : "预计不返";
+  const got = item.actualCashback ? `账单返 ${formatMoney(item.actualCashback)}` : "账单上还没返";
+  return ` · ${want} · ${got}`;
+}
 
 // 需要用户确认的一笔：系统给出原因推测，最后由用户拍板
 export default function ConfirmItem({ item, decision, onDecide }: Props) {
   if (item.result === "match") return null;
-  const isMismatch = item.result === "mismatch";
+  const tag = TAGS[item.result];
+  const options = optionsFor(item);
 
   return (
     <li className="py-4">
@@ -33,22 +58,15 @@ export default function ConfirmItem({ item, decision, onDecide }: Props) {
       <div className="mt-0.5 flex items-center justify-between gap-2">
         <p className="truncate text-xs text-slate-500">
           {item.date}
-          {item.expectedCashback &&
-            ` · 预计返 ${formatMoney(item.expectedCashback)} · 账单返 ${formatMoney(item.actualCashback)}`}
+          {cashbackLine(item)}
         </p>
-        <span
-          className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${
-            isMismatch ? "bg-red-50 text-red-600" : "bg-sky-50 text-sky-700"
-          }`}
-        >
-          {isMismatch ? "返现对不上" : "漏记"}
-        </span>
+        <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] ${tag.style}`}>{tag.text}</span>
       </div>
 
       <p className="mt-2.5 rounded-xl bg-slate-50 px-3 py-2.5 text-xs leading-relaxed text-slate-600">{item.note}</p>
 
-      <div className="mt-2.5 grid grid-cols-2 gap-2">
-        {OPTIONS[item.result].map((option) => {
+      <div className={`mt-2.5 grid gap-2 ${options.length > 1 ? "grid-cols-2" : "grid-cols-1"}`}>
+        {options.map((option) => {
           const selected = decision === option.value;
           return (
             <button
@@ -56,7 +74,7 @@ export default function ConfirmItem({ item, decision, onDecide }: Props) {
               type="button"
               aria-pressed={selected}
               onClick={() => onDecide(option.value)}
-              className={`rounded-full py-2.5 text-[13px] font-medium transition-colors ${
+              className={`h-10 rounded-full text-[13px] font-medium transition-colors ${
                 selected ? "bg-slate-900 text-white" : "bg-slate-100 text-slate-700"
               }`}
             >

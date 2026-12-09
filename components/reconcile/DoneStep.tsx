@@ -2,13 +2,13 @@ import Link from "next/link";
 import SectionTitle from "@/components/SectionTitle";
 
 interface Props {
-  lines: string[]; // 这次核对更新了什么，由 lib/reconcile.ts 算出
-  fieldCount: number; // 保存了几条识别出的记录
+  lines: string[]; // 用户确认了什么，由 lib/reconcile.ts 算出
   onRestart: () => void;
 }
 
-// 第四步：核对完成，告诉用户这次改了什么、截图已经删了
-export default function DoneStep({ lines, fieldCount, onRestart }: Props) {
+// 第四步：核对完成，告诉用户确认了什么。
+// M5 第 4 小步只出报告：确认的结果还没写回交易记录（补记、删除、记住"这家不在活动范围"是第 5 小步），这里照实说
+export default function DoneStep({ lines, onRestart }: Props) {
   return (
     <>
       <section className="surface p-6 text-center">
@@ -18,11 +18,11 @@ export default function DoneStep({ lines, fieldCount, onRestart }: Props) {
           </svg>
         </div>
         <p className="mt-3 text-base font-semibold">核对完成</p>
-        <p className="mt-1 text-xs text-slate-500">截图已删除，只保存了识别出的 {fieldCount} 条记录</p>
+        <p className="mt-1 text-xs text-slate-500">截图读完就丢了，没有保存</p>
       </section>
 
       <section>
-        <SectionTitle title="这次核对更新了" />
+        <SectionTitle title="你确认的结果" />
         <ul className="surface divide-y divide-slate-100 px-4">
           {lines.map((line) => (
             <li key={line} className="flex gap-3 py-3.5 text-sm text-slate-700">
@@ -31,12 +31,13 @@ export default function DoneStep({ lines, fieldCount, onRestart }: Props) {
             </li>
           ))}
         </ul>
+        <p className="mt-2.5 px-1 text-xs text-slate-400">这一版只出核对报告，上面这些还没改进交易记录</p>
       </section>
 
       <div className="space-y-2">
         <Link
           href="/transactions"
-          className="block w-full rounded-full bg-slate-900 py-3 text-center text-sm font-medium text-white"
+          className="flex h-11 w-full items-center justify-center rounded-full bg-slate-900 text-sm font-medium text-white"
         >
           回到交易
         </Link>

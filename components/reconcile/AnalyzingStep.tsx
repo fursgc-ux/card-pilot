@@ -10,7 +10,7 @@ const STEPS = [
   "生成核对报告",
 ];
 
-// 第二步：识别和匹配中（Mock 阶段用定时器模拟）
+// 第二步：识别和匹配中。真截图：读完之前第一环一直转着，服务器交回报告后三环一起打勾；示例账单用定时器依次打勾
 export default function AnalyzingStep({ sourceLabel, step }: Props) {
   return (
     <section className="surface p-4">

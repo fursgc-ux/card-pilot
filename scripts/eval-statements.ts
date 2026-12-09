@@ -3,6 +3,7 @@
 // 金额和类型必须全对（每张截图不漏行、不多行、每行金额和类型都对），两家都过线就选便宜的。日期、描述、原币只统计、不卡线。
 // 参数：--split 调试|验收（默认调试；验收集平时不跑，定版时才跑）  --model deepseek|gemini|both（默认 both）
 //       --repeat N（每张读几遍，默认 1）  --only 截图 id（只跑一张）
+//       --jpeg（先压成 JPEG 再读，和网页上传前压缩的一样，看压缩会不会读错，M5 第 4 小步）
 // 要 .env.local 里的 DEEPSEEK_API_KEY 和 GOOGLE_GENERATIVE_AI_API_KEY；截图是假的，不涉及真实数据。
 // 完整记录存 data/private/eval-runs/statements-时间.json（不提交）。
 
@@ -38,6 +39,7 @@ const split = arg("split") ?? "调试";
 const which = arg("model") ?? "both";
 const repeat = Number(arg("repeat") ?? 1);
 const only = arg("only");
+const jpeg = process.argv.includes("--jpeg");
 const providers: StatementProvider[] =
   which === "both" ? ["deepseek", "gemini"] : [which as StatementProvider];
 
@@ -86,16 +88,29 @@ async function main() {
     process.exit(1);
   }
   console.log(
-    `截图识别评测 · ${split}集 ${cases.length} 张 × ${repeat} 遍 · 模型：${providers.map(modelName).join("、")}\n`,
+    `截图识别评测 · ${split}集 ${cases.length} 张 × ${repeat} 遍${jpeg ? " · 先压成 JPEG" : ""} · 模型：${providers.map(modelName).join("、")}\n`,
   );
   const runs: Run[] = [];
   for (const provider of providers) {
     console.log(`=== ${modelName(provider)} ===`);
     for (const c of cases) {
-      const image = {
-        data: new Uint8Array(readFileSync(`evals/statements/png/${c.id}.png`)),
-        mediaType: "image/png",
-      };
+      const png = readFileSync(`evals/statements/png/${c.id}.png`);
+      // 网页上传前在手机上压成 JPEG（质量 0.85，lib/image.ts）；这里用同样的质量压，看读得准不准
+      // sharp 是 Next.js 自带的图片库，不用另装
+      const image = jpeg
+        ? {
+            data: new Uint8Array(
+              await (
+                await import("sharp")
+              )
+                .default(png)
+                .flatten({ background: "#fff" })
+                .jpeg({ quality: 85 })
+                .toBuffer(),
+            ),
+            mediaType: "image/jpeg",
+          }
+        : { data: new Uint8Array(png), mediaType: "image/png" };
       for (let attempt = 1; attempt <= repeat; attempt++) {
         let error = "";
         const reading = await statementReader(provider, (e) => {

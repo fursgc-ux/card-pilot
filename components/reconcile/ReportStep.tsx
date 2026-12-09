@@ -31,7 +31,7 @@ export default function ReportStep({ report, decisions, onDecide, onConfirm, onR
           <div className="min-w-0">
             <p className="truncate text-[15px] font-semibold">{card?.name}</p>
             <p className="text-xs text-slate-500">
-              {report.period} 账单 · 识别到 {summary.total} 笔
+              {report.period ? `${report.period} · ` : ""}共 {summary.total} 笔
             </p>
           </div>
         </div>
@@ -67,6 +67,7 @@ export default function ReportStep({ report, decisions, onDecide, onConfirm, onR
         </section>
       )}
 
+      {matched.length > 0 && (
       <section>
         <SectionTitle title="一致" count={matched.length} />
         <ul className="surface divide-y divide-slate-100 px-4">
@@ -81,21 +82,37 @@ export default function ReportStep({ report, decisions, onDecide, onConfirm, onR
                   {item.date}
                   {item.note && ` · ${item.note}`}
                 </p>
-                <p className={`shrink-0 ${item.actualCashback.amount > 0 ? "text-emerald-600" : "text-slate-400"}`}>
-                  返 {formatMoney(item.actualCashback)} ✓
-                </p>
+                {item.actualCashback ? (
+                  <p className="shrink-0 text-emerald-600">返 {formatMoney(item.actualCashback)} ✓</p>
+                ) : (
+                  <p className="shrink-0 text-slate-400">✓</p>
+                )}
               </div>
             </li>
           ))}
         </ul>
       </section>
+      )}
+
+      {report.extras && report.extras.length > 0 && (
+        <section>
+          <SectionTitle title="另外" />
+          <ul className="surface divide-y divide-slate-100 px-4">
+            {report.extras.map((line) => (
+              <li key={line} className="py-3.5 text-xs leading-relaxed text-slate-500">
+                {line}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <div className="space-y-2">
         <button
           type="button"
           onClick={onConfirm}
           disabled={!ready}
-          className="w-full rounded-full bg-slate-900 py-3 text-sm font-medium text-white disabled:bg-slate-300"
+          className="h-11 w-full rounded-full bg-slate-900 text-sm font-medium text-white disabled:bg-slate-300"
         >
           {ready ? "确认核对结果" : "先选好上面每一笔的情况"}
         </button>
