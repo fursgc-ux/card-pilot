@@ -23,7 +23,9 @@
     "try:progress": "tsx scripts/try-progress.ts",
     "try:paid": "tsx scripts/try-paid.ts",
     "try:live": "tsx scripts/try-live.ts",
-    "try:mcp-http": "tsx scripts/try-mcp-http.ts"
+    "try:mcp-http": "tsx scripts/try-mcp-http.ts",
+    "make:statements": "tsx scripts/make-statements.ts",
+    "eval:statements": "tsx scripts/eval-statements.ts"
   },
   "dependencies": {
     "@ai-sdk/deepseek": "^3.0.91",
