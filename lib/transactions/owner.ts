@@ -14,7 +14,7 @@ import { noteClaim } from "./claims";
 import { paidToday } from "./paid";
 import { localDateTime } from "./parse";
 import { computeProgress } from "./progress";
-import { usageFor, type ProgressContext } from "./service";
+import { loadUserData, usageFor, type ProgressContext } from "./service";
 import { defaultStore } from "./store";
 import { OWNER_ID } from "./types";
 
@@ -44,14 +44,17 @@ export async function ownerUserState(
   today: string,
   fx: FxTable,
 ): Promise<UserState> {
+  const store = defaultStore();
+  const ctx = ownerProgressContext(today, fx);
+  const [usage, excluded] = await Promise.all([
+    usageFor(store, ownerId, ctx),
+    store ? store.exclusions(ownerId) : [],
+  ]);
   return {
     cardIds: initialSelectedCardIds,
     enrolledCampaignIds: initialEnrolledCampaignIds,
-    usage: await usageFor(
-      defaultStore(),
-      ownerId,
-      ownerProgressContext(today, fx),
-    ),
+    usage,
+    excluded, // 核对账单时确认过"不在活动范围"的店（M5 第 5 小步）：推荐时也不算
   };
 }
 
@@ -74,10 +77,10 @@ export async function ownerChatState(
     usage: {},
   };
   if (!store) return { user, paidToday: [] };
-  const all = await store.list(ownerId);
-  const result = computeProgress({ ...ctx, transactions: all });
+  const { transactions: all, excluded } = await loadUserData(store, ownerId);
+  const result = computeProgress({ ...ctx, transactions: all, excluded });
   return {
-    user: { ...user, usage: result.usage },
+    user: { ...user, usage: result.usage, excluded },
     paidToday: paidToday(all, result, localDateTime(undefined, now).date, fx),
     notePaid: (claim) =>
       noteClaim(store, ownerId, claim, now, () => crypto.randomUUID()),

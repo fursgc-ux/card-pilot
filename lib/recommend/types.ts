@@ -2,6 +2,7 @@
 // 引擎只做计算、只输出结构化结果；"用大白话解释为什么"留给大模型，
 // 大模型只能引用这里算出来的数字，不能自己生成数字。
 
+import type { MerchantExclusion } from "./exclusion";
 import type { CampaignLevel, CampaignRecord } from "../card-schema";
 import type { FxTable } from "../fx";
 import type { Money } from "../money";
@@ -50,6 +51,8 @@ export interface UserState {
   enrolledCampaignIds: string[];
   // 键是 usageKey()：按户算的活动用活动 id；按卡算的用"活动 id:卡 id"
   usage: Record<string, CampaignUsage>;
+  // 核对账单时确认过"这家店不在这个活动范围"的（M5 第 5 小步）：这家店的这个活动按不适用算
+  excluded?: MerchantExclusion[];
 }
 
 export type PaymentMethod = "Apple Pay" | "刷实体卡" | "网页填卡";

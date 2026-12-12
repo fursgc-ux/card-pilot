@@ -5,6 +5,8 @@
 // 这个文件只被接口（app/api/...）和服务器组件引用，页面上的代码碰不到它。
 
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
+import type { MerchantExclusion } from "../recommend/exclusion";
+import type { Reconciliation } from "../types";
 import type { TransactionStore } from "./store";
 import type { Transaction } from "./types";
 
@@ -84,6 +86,64 @@ export class SupabaseTransactionStore implements TransactionStore {
         card_id: cardId,
         updated_at: new Date().toISOString(),
       }),
+    );
+  }
+
+  // 核对报告：整条存进 data，拆出用户、卡、时间方便查（第 6 小步要查"上次核对是哪天"）
+  async saveReconciliation(rec: Reconciliation) {
+    check(
+      await this.db.from("reconciliations").upsert({
+        id: rec.id,
+        user_id: rec.userId,
+        card_id: rec.cardId,
+        created_at: rec.createdAt,
+        applied_at: rec.applied?.at ?? null,
+        data: rec,
+      }),
+    );
+  }
+
+  async reconciliation(userId: string, id: string) {
+    const rows = check(
+      await this.db
+        .from("reconciliations")
+        .select("data")
+        .eq("user_id", userId)
+        .eq("id", id)
+        .limit(1),
+    );
+    return (rows?.[0]?.data as Reconciliation | undefined) ?? null;
+  }
+
+  async exclusions(userId: string) {
+    const rows = check(
+      await this.db
+        .from("merchant_exclusions")
+        .select("campaign_id, merchant_key, merchant, report_id, created_at")
+        .eq("user_id", userId),
+    );
+    return (rows ?? []).map((r): MerchantExclusion => ({
+      campaignId: r.campaign_id as string,
+      merchantKey: r.merchant_key as string,
+      merchant: r.merchant as string,
+      reportId: r.report_id as string,
+      at: r.created_at as string,
+    }));
+  }
+
+  async addExclusions(userId: string, list: MerchantExclusion[]) {
+    if (list.length === 0) return;
+    check(
+      await this.db.from("merchant_exclusions").upsert(
+        list.map((e) => ({
+          user_id: userId,
+          campaign_id: e.campaignId,
+          merchant_key: e.merchantKey,
+          merchant: e.merchant,
+          report_id: e.reportId,
+          created_at: e.at,
+        })),
+      ),
     );
   }
 }

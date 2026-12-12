@@ -1,4 +1,5 @@
 import { formatMoney } from "@/lib/money";
+import { allowedDecisions } from "@/lib/reconcile";
 import type { ReconcileDecision, ReconcileItem } from "@/lib/types";
 
 interface Props {
@@ -9,33 +10,34 @@ interface Props {
 
 type Option = { value: ReconcileDecision; label: string };
 
-// 不同情况给用户的选项
+// 不同情况给用户的选项：能选哪几个由 allowedDecisions 定（服务器确认时也按它查），这里只管文字和顺序
+const LABELS: Record<ReconcileDecision, string> = {
+  add: "补进交易记录",
+  ignore: "忽略这笔",
+  wait: "还没入账，等等再看",
+  remove: "记错了，删掉",
+  not_yet: "还没到账",
+  accept: "这笔不返",
+  out_of_scope: "不在活动范围",
+};
+
 function optionsFor(item: ReconcileItem): Option[] {
-  if (item.result === "missing_record")
-    return [
-      { value: "add", label: "补进交易记录" },
-      { value: "ignore", label: "忽略这笔" },
-    ];
-  if (item.result === "record_only")
-    // 项目主人定（2026-12-09）：列出来让用户选，不自动删
-    return [
-      { value: "wait", label: "还没入账，等等再看" },
-      { value: "remove", label: "记错了，删掉" },
-    ];
-  // 返少了（M5 第 5 小步）：三个选项，代码查出的最可能原因对应的那个排第一。
+  const allowed = allowedDecisions(item);
+  // 返多了只有一个选项
+  if (item.result === "mismatch" && !item.reasons) return [{ value: "ignore", label: "知道了" }];
+  // 返少了（M5 第 5 小步）：代码查出的最可能原因对应的那个排第一。
   // 到账期 → 还没到账；额度、资金池、报名 → 这笔不返；类别 → 不在活动范围
-  if (item.reasons) {
-    const all: Option[] = [
-      { value: "not_yet", label: "还没到账" },
-      { value: "accept", label: "这笔不返" },
-      { value: "out_of_scope", label: "不在活动范围" },
-    ];
-    const kind = item.reasons[0]?.kind;
-    const lead = kind === "category" ? "out_of_scope" : !kind || kind === "timing" ? "not_yet" : "accept";
-    return [all.find((o) => o.value === lead)!, ...all.filter((o) => o.value !== lead)];
-  }
-  // 返多了、预计不返却返了：没什么要选的，知道就行
-  return [{ value: "ignore", label: "知道了" }];
+  const kind = item.reasons?.[0]?.kind;
+  const lead: ReconcileDecision | undefined =
+    item.result !== "mismatch"
+      ? undefined
+      : kind === "category" && allowed.includes("out_of_scope")
+        ? "out_of_scope"
+        : !kind || kind === "timing"
+          ? "not_yet"
+          : "accept";
+  const ordered = lead ? [lead, ...allowed.filter((d) => d !== lead)] : allowed;
+  return ordered.map((value) => ({ value, label: LABELS[value] }));
 }
 
 const TAGS: Record<Exclude<ReconcileItem["result"], "match">, { text: string; style: string }> = {

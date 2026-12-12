@@ -30,10 +30,12 @@ import { labelKey } from "./card-match";
 import { categoryOf, type CategoryInfo } from "./category";
 import { openClaim } from "./claims";
 import { rebateNote } from "./rebate";
-import { seenBy, type Transaction } from "./types";
+import { seenBy, type StatementCheck, type Transaction } from "./types";
+import type { MerchantExclusion } from "../recommend/exclusion";
 
 export interface ProgressInput {
   transactions: Transaction[];
+  excluded?: MerchantExclusion[]; // 核对账单时确认过"这家不在活动范围"的（M5 第 5 小步）
   cardIds: string[];
   enrolledCampaignIds: string[];
   library: Library;
@@ -237,6 +239,37 @@ function purchaseNote(
   if (info.guessed && info.category)
     result.note += ` · 按${info.category}算（类别是猜的）`;
   return result;
+}
+
+// 和账单核对过的那笔怎么说：账单上返了钱的，和预计比（同短信的说法）；没返的，按用户确认的情况说
+function checkedNote(
+  checked: StatementCheck,
+  expected: Money,
+  base: TxnCashback,
+  fx: FxTable,
+): Partial<TxnCashback> {
+  if (checked.cashback)
+    return rebateNote(
+      expected,
+      {
+        amount: checked.cashback,
+        localDate: "",
+        localTime: null,
+        bank: "",
+        tail: "",
+      },
+      fx,
+    );
+  if (checked.outcome === "not_yet")
+    return { note: `${base.note} · 核对过账单，返现还没到` };
+  if (checked.outcome === "accept")
+    return expected.amount > 0
+      ? { note: `${base.note} · 核对过账单：有一部分不返（${checked.why ?? "确认过"}）` }
+      : {
+          kind: "none",
+          note: `核对过账单：银行没返（${checked.why ?? "确认过"}）`,
+        };
+  return {};
 }
 
 interface Done {
@@ -448,16 +481,24 @@ export function computeProgress(input: ProgressInput): ProgressResult {
       cardIds: input.cardIds,
       enrolledCampaignIds: input.enrolledCampaignIds,
       usage: toUsage(totalsAt(entries, tx.localDate, fx)),
+      excluded: input.excluded,
     };
     const option = evaluateCard(card, method, query, user, library, fx);
+    // 核对账单时用户确认"这笔不返"的那几个活动（M5 第 5 小步）：按 0 算，已刷照样累计
+    const dropped = new Set(
+      tx.checked?.outcome === "accept" ? (tx.checked.dropped ?? []) : [],
+    );
     const pending = tx.status === "pending";
     const keyOf = (line: RewardLine) =>
       usageKey(byId.get(line.campaignId)!, card.id);
 
+    const rewards = option.rewards.filter((line) => !dropped.has(keyOf(line)));
     const made: Entry[] = option.rewards.map((line) => ({
       key: keyOf(line),
       date: tx.localDate,
-      earned: line.amount,
+      earned: dropped.has(keyOf(line))
+        ? zero(line.amount.currency)
+        : line.amount,
       spent: tx.amount,
       pending,
     }));
@@ -480,7 +521,7 @@ export function computeProgress(input: ProgressInput): ProgressResult {
         });
     entries.push(...made);
     done.push({ tx, made, refunded: 0 });
-    const expectedLines = option.rewards.map((line) => ({
+    const expectedLines = rewards.map((line) => ({
       key: keyOf(line),
       amount: convert(line.amount, "CNY", fx),
     }));
@@ -490,10 +531,15 @@ export function computeProgress(input: ProgressInput): ProgressResult {
     };
     // 银行实际返了（工行返利短信，M5 第 2 小步）：说明换成"已返多少、和预计对不对得上"。
     // 项目主人定：进度照规则算，不按实际到账改，对不上的标红等核对
-    perTxn[tx.id] = {
-      ...purchaseNote(option.rewards, option.others, info, joined),
+    // 核对过账单（M5 第 5 小步）：按账单上实际返的、用户确认的情况说，盖过短信的说明
+    const base = {
+      ...purchaseNote(rewards, option.others, info, joined),
       ...(tx.rebate ? rebateNote(expected, tx.rebate, fx) : {}),
-      counted: option.rewards.map(keyOf),
+    };
+    perTxn[tx.id] = {
+      ...base,
+      ...(tx.checked ? checkedNote(tx.checked, expected, base, fx) : {}),
+      counted: rewards.map(keyOf),
       expected,
       expectedLines,
     };

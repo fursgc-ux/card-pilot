@@ -44,13 +44,16 @@ export function summarize(report: ReconcileReport) {
   };
 }
 
-// 默认选项：漏记的交易默认补进记录；返现对不上的、账单上没有的不给默认，必须用户自己选
+// 默认选项：漏记的交易默认补进记录、返多了的默认"知道了"；返现少了的、账单上没有的不给默认，必须用户自己选
 export function defaultDecisions(
   report: ReconcileReport,
 ): Record<string, ReconcileDecision> {
   const decisions: Record<string, ReconcileDecision> = {};
   for (const item of report.items) {
     if (item.result === "missing_record") decisions[item.id] = "add";
+    // 返多了只有"知道了"一个选项，不用再点
+    if (item.result === "mismatch" && !item.reasons)
+      decisions[item.id] = "ignore";
   }
   return decisions;
 }
@@ -64,6 +67,24 @@ export function allDecided(
     .every((item) => decisions[item.id] !== undefined);
 }
 
+// 每种情况能选什么（网页的按钮和服务器的检查用同一份，M5 第 5 小步）
+export function allowedDecisions(item: ReconcileItem): ReconcileDecision[] {
+  switch (item.result) {
+    case "missing_record":
+      return ["add", "ignore"];
+    case "record_only":
+      return ["wait", "remove"]; // 项目主人定（2026-12-09）：列出来让用户选，不自动删
+    case "mismatch":
+      // 返少了：还没到 / 这笔不返 / 不在活动范围（还差的活动里有按商户类别认的才给）；返多了只是知道一声
+      if (!item.reasons) return ["ignore"];
+      return item.scopeCampaignIds?.length
+        ? ["not_yet", "accept", "out_of_scope"]
+        : ["not_yet", "accept"];
+    default:
+      return [];
+  }
+}
+
 // 选"这笔不返"时说的原因：只有额度、资金池、报名这几种是"银行没错、就是不返"
 const WHY: Record<ShortfallKind, string> = {
   cap: "额度满了",
@@ -72,6 +93,24 @@ const WHY: Record<ShortfallKind, string> = {
   timing: "",
   category: "",
 };
+
+export function whyNoReward(item: ReconcileItem): string {
+  const reason = item.reasons?.find((r) => WHY[r.kind]);
+  return reason ? WHY[reason.kind] : "银行没返";
+}
+
+// 选"不在活动范围"后这笔少算多少：还差的活动里被排除的那几个
+function excludedAmount(item: ReconcileItem): string {
+  const ids = item.scopeCampaignIds ?? [];
+  const lines = (item.missingLines ?? []).filter((l) =>
+    ids.includes(l.key.split(":")[0]),
+  );
+  if (lines.length === 0) return owed(item);
+  return formatMoney({
+    amount: lines.reduce((sum, l) => sum + l.amount.amount, 0),
+    currency: "CNY",
+  });
+}
 
 // 还没返的那部分：一行返现都没到的是预计的全部；只返了一部分（两个活动只返了一个）的是差额。
 // 返的是澳元（中行）没法直接和人民币的预计相减，就不写数
@@ -115,13 +154,13 @@ export function outcomeLines(
       );
     } else if (decision === "out_of_scope") {
       const campaign = item.campaignTitle ?? report.campaignTitle ?? "这个活动";
+      const less = excludedAmount(item);
       lines.push(
-        `记住了：${item.merchant} 不在"${campaign}"范围，以后推荐不再算这家的返现，本月预计返现${expected ? `减少 ${expected}` : "相应减少"}`,
+        `记住了：${item.merchant} 不在"${campaign}"范围，以后推荐和预计返现都不算这家的这个活动${less ? `，这笔少算 ${less}` : ""}`,
       );
     } else if (decision === "accept") {
       // 这笔就是不返：额度满了、资金池用完、报名前刷的（M5 第 5 小步）
-      const reason = item.reasons?.find((r) => WHY[r.kind]);
-      const why = reason ? WHY[reason.kind] : "银行没返";
+      const why = whyNoReward(item);
       lines.push(
         `${item.merchant} ${item.actualCashback ? "还差" : ""}的${expected ? ` ${expected} ` : ""}返现不等了（${why}），这笔按银行实际返的算`,
       );
@@ -130,10 +169,10 @@ export function outcomeLines(
         `补记 1 笔漏掉的交易：${item.merchant} ${formatMoney(item.spend)}`,
       );
     } else if (decision === "ignore" && item.result === "mismatch") {
-      // 预计不返、银行却返了：多半是规则漏了什么，先记下来
+      // 返多了、预计不返却返了：按账单实际返的记下，多半是规则漏了什么
       const got = item.actualCashback ? formatMoney(item.actualCashback) : "";
       lines.push(
-        `${item.merchant} 预计外多返的 ${got} 记下了，回头查规则是不是漏算了`,
+        `${item.merchant} 按账单实际返的 ${got} 记下了（比预计多，回头查规则是不是漏算了）`,
       );
     } else if (decision === "ignore") {
       lines.push(`忽略了 ${item.merchant}，不计入交易记录`);

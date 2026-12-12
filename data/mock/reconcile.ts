@@ -28,6 +28,10 @@ export const mockReport: ReconcileReport = {
           text: '"境外餐饮商超笔笔 5% 返现"要先报名，报名之前刷的不算',
         },
       ],
+      missingLines: [
+        { key: "ccb-study-dining-5pct", amount: { amount: 987, currency: "CNY" } },
+      ],
+      scopeCampaignIds: ["ccb-study-dining-5pct"],
     },
     {
       id: "r2",

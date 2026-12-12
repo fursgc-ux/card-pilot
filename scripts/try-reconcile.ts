@@ -3,6 +3,7 @@
 // DeepSeek 读截图 → 合成一份 → 和交易记录逐笔对 → 出报告。交易记录是这里临时编的，放在内存里，不碰你的真实记录。
 // 编的记录故意少一笔（UBER，应该报"漏记"）、多一笔（Kmart，应该报"账单上没有"），其余几笔应该都对上。
 // 第二遍把同一张截图传两次，模拟往下滑着截、两张重叠：合起来不该多出行。
+// 第三遍按报告确认（M5 第 5 小步）：漏记的补上、账单上没有的删掉、返现没到的选"还没到账"，看记录改得对不对，同一份确认两次要被拒绝。
 // 要 .env.local 里的 DEEPSEEK_API_KEY；读三次截图，大约 US$0.002。
 
 import { readFileSync } from "node:fs";
@@ -10,12 +11,17 @@ import sharp from "sharp";
 import { campaigns } from "../lib/cards";
 import { fallbackFx } from "../lib/fx";
 import { formatMoney } from "../lib/money";
-import { handleReconcile } from "../lib/statement/http";
+import { allowedDecisions, needsConfirm } from "../lib/reconcile";
+import { handleApply, handleReconcile } from "../lib/statement/http";
 import { STATEMENT_PROVIDER, statementReader } from "../lib/statement/read";
 import { ownerCards, ownerProgressContext } from "../lib/transactions/owner";
 import { MemoryTransactionStore } from "../lib/transactions/store";
 import type { Transaction } from "../lib/transactions/types";
-import type { ReconcileItem, ReconcileReport } from "../lib/types";
+import type {
+  ReconcileDecision,
+  ReconcileItem,
+  ReconcileReport,
+} from "../lib/types";
 
 try {
   process.loadEnvFile(".env.local");
@@ -69,6 +75,8 @@ const expect: Record<string, ReconcileItem["result"] | "对上"> = {
   Kmart: "record_only",
 };
 
+let last: MemoryTransactionStore | null = null; // 最近一遍用的记录，第三遍在它上面确认
+
 async function run(copies: number): Promise<ReconcileReport | null> {
   const png = readFileSync("evals/statements/png/ccb-1.png");
   const jpeg = await sharp(png)
@@ -85,7 +93,8 @@ async function run(copies: number): Promise<ReconcileReport | null> {
       }),
     );
   const store = new MemoryTransactionStore();
-  for (const r of records) await store.add(r);
+  for (const r of records) await store.add(structuredClone(r));
+  last = store;
   const started = Date.now();
   const response = await handleReconcile(
     new Request("http://localhost/api/reconcile", {
@@ -102,6 +111,7 @@ async function run(copies: number): Promise<ReconcileReport | null> {
       progress: ownerProgressContext("2026-11-26", fallbackFx),
       campaigns,
       now: NOW,
+      newId: () => "demo-report",
     },
   );
   const body = await response.json();
@@ -172,6 +182,60 @@ async function main() {
   if (!same) bad += 1;
   console.log(
     `  ${same ? "✓" : "✗"} 合起来没多出行（${one.items.length} → ${two.items.length} 项）`,
+  );
+
+  console.log(
+    '\n第三遍：按报告确认（第 5 小步回流）：漏记的补上，账单上没有的删掉，返现没到的选"还没到账"',
+  );
+  const store = last!;
+  const decisions: Record<string, ReconcileDecision> = {};
+  for (const item of two.items.filter(needsConfirm))
+    decisions[item.id] =
+      item.result === "missing_record"
+        ? "add"
+        : item.result === "record_only"
+          ? "remove"
+          : allowedDecisions(item)[0]; // 返少了是"还没到账"，返多了是"知道了"
+  const apply = () =>
+    handleApply(
+      new Request("http://localhost/api/reconcile/apply", {
+        method: "POST",
+        body: JSON.stringify({ id: "demo-report", decisions }),
+      }),
+      {
+        store,
+        userId: "owner",
+        userCards: ownerCards(),
+        now: NOW,
+        newId: () => `demo-added-${Math.random().toString(36).slice(2, 8)}`,
+      },
+    );
+  const response = await apply();
+  const body = await response.json();
+  for (const line of body.lines ?? []) console.log(`  ${line}`);
+  const after = await store.list("owner");
+  const say = (ok: boolean, text: string) => {
+    if (!ok) bad += 1;
+    console.log(`  ${ok ? "✓" : "✗"} ${text}`);
+  };
+  say(response.status === 200, `确认成功（HTTP ${response.status}）`);
+  say(
+    after.some((t) => t.source === "statement" && /UBER/i.test(t.merchant)),
+    "UBER 补进了记录，来源是账单补记",
+  );
+  say(!after.some((t) => t.merchant === "Kmart"), "Kmart 删掉了");
+  const refund = after.find((t) => t.kind === "refund");
+  say(refund?.status === "reconciled", "退款那笔标成已核对");
+  say(
+    after
+      .filter((t) => t.kind === "purchase" && t.source !== "statement")
+      .every((t) => t.checked?.outcome === "not_yet"),
+    '返现没到的几笔记成"核对过，返现还没到"',
+  );
+  const again = await apply();
+  say(
+    again.status === 409,
+    `同一份再确认一次被拒绝（HTTP ${again.status}），不会补两遍`,
   );
 
   console.log(bad === 0 ? "\n全部通过" : `\n${bad} 项没通过`);

@@ -4,6 +4,7 @@
 // 流程：每张卡 → 每种支付方式 → 每条活动（适不适用 → 门槛 → 比例 → 上限 → 报名）
 //      → 叠加（默认都叠加，条款写明不同享的才排除）→ 减手续费 → 换成人民币 → 排序
 
+import { isExcluded } from "./exclusion";
 import type { CampaignRecord, CardRecord } from "../card-schema";
 import { campaignsForCard } from "../card-library";
 import { convert, type FxTable } from "../fx";
@@ -145,6 +146,17 @@ export function evaluateCard(
       sourceType: campaign.source.type,
     };
     const match = campaignMatches(campaign, query, method);
+    // 用户核对账单时确认过这家店不在这个活动范围（M5 第 5 小步）：照规则看适用，也按不适用算
+    if (match.ok && isExcluded(user.excluded, campaign.id, query.merchant)) {
+      others.push({
+        ...base,
+        status: "不适用",
+        amount: cny(0),
+        amountCny: cny(0),
+        reasons: ["你核对账单时确认过：这家店不在这个活动范围"],
+      });
+      continue;
+    }
     if (!match.ok) {
       others.push({
         ...base,

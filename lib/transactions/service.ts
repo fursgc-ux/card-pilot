@@ -1,6 +1,7 @@
 // 交易页用到的几件事（M4 第 2 小步）：列出记录、给认不出的卡选卡、手动补录。
 // 和存储无关：传进来哪个存储就用哪个，测试用内存存储，本机用文件，第 6 小步换 Supabase。
 
+import type { MerchantExclusion } from "../recommend/exclusion";
 import {
   MOCK_TODAY,
   progressItems as demoProgress,
@@ -71,7 +72,7 @@ export async function listForPage(
   ctx: ProgressContext,
   now: Date,
 ): Promise<PageData> {
-  const all = store ? await store.list(userId) : [];
+  const { transactions: all, excluded } = await loadUserData(store, userId);
   const real = all.filter((t) => !waitingClaim(t, now));
   if (!real.length)
     return {
@@ -80,7 +81,11 @@ export async function listForPage(
       progressToday: MOCK_TODAY,
       demo: true,
     };
-  const { perTxn, progress } = computeProgress({ ...ctx, transactions: real });
+  const { perTxn, progress } = computeProgress({
+    ...ctx,
+    transactions: real,
+    excluded,
+  });
   return {
     transactions: [...real]
       .sort(newestFirst)
@@ -97,10 +102,23 @@ export async function usageFor(
   userId: string,
   ctx: ProgressContext,
 ): Promise<UserState["usage"]> {
-  const real = store ? await store.list(userId) : [];
-  return real.length
-    ? computeProgress({ ...ctx, transactions: real }).usage
+  const { transactions, excluded } = await loadUserData(store, userId);
+  return transactions.length
+    ? computeProgress({ ...ctx, transactions, excluded }).usage
     : {};
+}
+
+// 算进度要的用户数据：交易记录，和核对账单时确认过"不在活动范围"的店（M5 第 5 小步）
+export async function loadUserData(
+  store: TransactionStore | null,
+  userId: string,
+): Promise<{ transactions: Transaction[]; excluded: MerchantExclusion[] }> {
+  if (!store) return { transactions: [], excluded: [] };
+  const [transactions, excluded] = await Promise.all([
+    store.list(userId),
+    store.exclusions(userId),
+  ]);
+  return { transactions, excluded };
 }
 
 export type { ActionResult };

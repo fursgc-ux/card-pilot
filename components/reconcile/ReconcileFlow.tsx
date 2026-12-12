@@ -20,7 +20,8 @@ type Stage = "upload" | "analyzing" | "report" | "done";
 const SAMPLE_STEP_MS = 700;
 
 // 核对页的四个阶段：选卡上传 → 识别匹配 → 看报告并确认 → 完成。
-// 真截图交给 /api/reconcile（M5 第 4 小步）：服务器读截图、和交易记录逐笔对，交回报告；这一步不改任何记录
+// 真截图交给 /api/reconcile（M5 第 4 小步）：服务器读截图、和交易记录逐笔对，交回报告并存一份；
+// 点"确认"后交给 /api/reconcile/apply 按存的那份改记录（第 5 小步）
 export default function ReconcileFlow({ sample, myCardIds }: Props) {
   const [stage, setStage] = useState<Stage>("upload");
   const [cardId, setCardId] = useState<string | null>(myCardIds.length === 1 ? myCardIds[0] : null);
@@ -29,6 +30,9 @@ export default function ReconcileFlow({ sample, myCardIds }: Props) {
   const [step, setStep] = useState(0);
   const [decisions, setDecisions] = useState(() => defaultDecisions(sample));
   const [error, setError] = useState<string | null>(null);
+  const [lines, setLines] = useState<string[]>([]); // 确认后改了什么（服务器交回的）
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
   const timers = useRef<number[]>([]);
 
   // 离开页面时清掉还没触发的定时器
@@ -91,6 +95,35 @@ export default function ReconcileFlow({ sample, myCardIds }: Props) {
     later(400, () => setStage("report"));
   }
 
+  // 确认：真核对的报告交给服务器按存的那份改记录（M5 第 5 小步）；示例报告不改记录
+  async function confirm() {
+    if (!report.id) {
+      setLines(outcomeLines(report, decisions));
+      setStage("done");
+      return;
+    }
+    setSaving(true);
+    setSaveError(null);
+    let result: { ok?: boolean; error?: string; lines?: string[] } | null = null;
+    try {
+      const response = await fetch("/api/reconcile/apply", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ id: report.id, decisions }),
+      });
+      result = await response.json().catch(() => null);
+    } catch {
+      result = { error: "网络断了，检查一下再试" };
+    }
+    setSaving(false);
+    if (!result?.ok) {
+      setSaveError(result?.error ?? "没改成，稍后再试");
+      return;
+    }
+    setLines(result.lines ?? []);
+    setStage("done");
+  }
+
   function restart() {
     setDecisions(defaultDecisions(report));
     setStage("upload");
@@ -115,10 +148,12 @@ export default function ReconcileFlow({ sample, myCardIds }: Props) {
         report={report}
         decisions={decisions}
         onDecide={(itemId, decision) => setDecisions((prev) => ({ ...prev, [itemId]: decision }))}
-        onConfirm={() => setStage("done")}
+        onConfirm={confirm}
         onRestart={restart}
+        saving={saving}
+        error={saveError}
       />
     );
   }
-  return <DoneStep lines={outcomeLines(report, decisions)} onRestart={restart} />;
+  return <DoneStep lines={lines} applied={!!report.id} onRestart={restart} />;
 }

@@ -213,14 +213,19 @@ describe("返现那几行配消费", () => {
     );
   });
 
-  test("只返了一行：对不上，说清哪个活动的还没看到；选'还没到账'记的是差的那 ¥20", () => {
+  test("只返了一行：对不上，说清哪个活动的还没看到；还差的那个不限商户，不给'不在活动范围'；选'还没到账'记的是差的那 ¥20", () => {
     const a = tx();
     const r = check([row(), cashback(5000)], [a]);
     const item = itemOf(r, a)!;
     assert.equal(item.result, "mismatch");
     assert.deepEqual(item.actualCashback, cny(5000));
     assert.match(item.note, /^已返 ¥50\.00，.+的 ¥20\.00 还没看到。/);
-    assert.ok(item.campaignTitle && !item.campaignTitle.includes("、")); // 只是没返的那一个活动
+    // 还差的只是 1%：它不限商户，"不在活动范围"说不通，不给这个选项
+    assert.deepEqual(
+      item.missingLines?.map((l) => l.key),
+      ["ccb-changxiang-1pct"],
+    );
+    assert.equal(item.scopeCampaignIds, undefined);
     assert.match(
       outcomeLines(r, { [item.id]: "not_yet" })[0],
       /^Coles 还差的 ¥20\.00 返现/,
@@ -542,6 +547,7 @@ describe("接口：POST /api/reconcile", () => {
       progress: ctx,
       campaigns,
       now: NOW,
+      newId: () => "r1",
     };
   }
   const call = async (req: Request, d: ReconcileDeps) => {

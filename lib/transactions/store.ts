@@ -5,6 +5,8 @@
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { supabaseFromEnv } from "./supabase-store";
+import type { MerchantExclusion } from "../recommend/exclusion";
+import type { Reconciliation } from "../types";
 import type { Transaction } from "./types";
 
 export interface TransactionStore {
@@ -15,11 +17,28 @@ export interface TransactionStore {
   // 用户以前选过的"钱包卡名 → 卡"（认不出卡时让用户选一次，之后记住）
   cardLabels(userId: string): Promise<Record<string, string>>;
   rememberCardLabel(userId: string, key: string, cardId: string): Promise<void>;
+  // 账单核对（M5 第 5 小步）：存下来的核对报告；用户确认过"这家不在活动范围"的店
+  saveReconciliation(rec: Reconciliation): Promise<void>; // 新建，或者确认后整条覆盖
+  reconciliation(userId: string, id: string): Promise<Reconciliation | null>;
+  exclusions(userId: string): Promise<MerchantExclusion[]>;
+  addExclusions(userId: string, list: MerchantExclusion[]): Promise<void>; // 同一家店同一个活动只留一条
+}
+
+// 同一家店同一个活动只留一条，后来的盖掉先来的
+export function mergeExclusions(
+  old: MerchantExclusion[],
+  more: MerchantExclusion[],
+): MerchantExclusion[] {
+  const key = (e: MerchantExclusion) => `${e.campaignId}|${e.merchantKey}`;
+  const fresh = new Set(more.map(key));
+  return [...old.filter((e) => !fresh.has(key(e))), ...more];
 }
 
 interface FileData {
   transactions: Transaction[];
   cardLabels: Record<string, Record<string, string>>;
+  reconciliations?: Reconciliation[]; // M5 第 5 小步加的，老文件没有
+  exclusions?: Record<string, MerchantExclusion[]>;
 }
 
 // 路径写成相对路径（相对项目文件夹），不要用 process.cwd() 拼：开发服务器（Turbopack）看到"process.cwd() + 变量"，
@@ -77,6 +96,36 @@ export class FileTransactionStore implements TransactionStore {
     data.cardLabels[userId] = { ...data.cardLabels[userId], [key]: cardId };
     this.write(data);
   }
+
+  async saveReconciliation(rec: Reconciliation) {
+    const data = this.read();
+    data.reconciliations = [
+      ...(data.reconciliations ?? []).filter((r) => r.id !== rec.id),
+      rec,
+    ];
+    this.write(data);
+  }
+
+  async reconciliation(userId: string, id: string) {
+    return (
+      this.read().reconciliations?.find(
+        (r) => r.id === id && r.userId === userId,
+      ) ?? null
+    );
+  }
+
+  async exclusions(userId: string) {
+    return this.read().exclusions?.[userId] ?? [];
+  }
+
+  async addExclusions(userId: string, list: MerchantExclusion[]) {
+    const data = this.read();
+    data.exclusions = {
+      ...data.exclusions,
+      [userId]: mergeExclusions(data.exclusions?.[userId] ?? [], list),
+    };
+    this.write(data);
+  }
 }
 
 // 测试用：存在内存里
@@ -101,6 +150,26 @@ export class MemoryTransactionStore implements TransactionStore {
   }
   async rememberCardLabel(userId: string, key: string, cardId: string) {
     this.labels[userId] = { ...this.labels[userId], [key]: cardId };
+  }
+  reconciliations: Reconciliation[] = [];
+  excluded: Record<string, MerchantExclusion[]> = {};
+  async saveReconciliation(rec: Reconciliation) {
+    this.reconciliations = [
+      ...this.reconciliations.filter((r) => r.id !== rec.id),
+      structuredClone(rec),
+    ];
+  }
+  async reconciliation(userId: string, id: string) {
+    const found = this.reconciliations.find(
+      (r) => r.id === id && r.userId === userId,
+    );
+    return found ? structuredClone(found) : null;
+  }
+  async exclusions(userId: string) {
+    return this.excluded[userId] ?? [];
+  }
+  async addExclusions(userId: string, list: MerchantExclusion[]) {
+    this.excluded[userId] = mergeExclusions(this.excluded[userId] ?? [], list);
   }
 }
 

@@ -8,7 +8,7 @@
 //   也可能合成一行返，那就和预计的总数比。
 // 结果四类：一致 / 返现对不上 / 漏记（账单有、记录没有）/ 记录有账单没有（项目主人定：列出来让用户选"等等再看"或"删掉"）。
 // "记录有账单没有"只在截图里最早、最晚的日期之间找，而且不含最早那天：截图只拍到一段，最早那天的行可能有一半在上一张。
-// 这一步只出报告，不改任何记录；用户确认后改记录是第 5 小步。
+// 这里只出报告，不改任何记录；用户确认后按报告改记录在 apply.ts（第 5 小步）。
 
 import { daysBetween } from "../dates";
 import { convert, type FxTable } from "../fx";
@@ -17,13 +17,19 @@ import { unmatchedClaim, waitingClaim } from "../transactions/claims";
 import type { TxnCashback } from "../transactions/progress";
 import { REBATE_DAYS, rebateFits } from "../transactions/rebate";
 import type { Transaction } from "../transactions/types";
-import type { ReconcileItem, ReconcileReport, ShortfallReason } from "../types";
+import type {
+  ReconcileItem,
+  ReconcileReport,
+  ShortfallKind,
+  ShortfallReason,
+} from "../types";
 import type { CampaignRecord } from "../card-schema";
 import { shortfallReasons } from "./reasons";
 import type { StatementRow } from "./types";
 
 export const SPEND_DAYS = 3;
 export const CASHBACK_DAYS = REBATE_DAYS; // 7 天，和工行返利短信一样
+const STRONG: ShortfallKind[] = ["timing", "cap"];
 const FX_TOLERANCE = 0.03;
 
 export interface ReconcileInput {
@@ -205,22 +211,25 @@ export function reconcileStatement(input: ReconcileInput): ReconcileReport {
       info?.expected && info.expected.amount > 0 ? info.expected : null;
     // 账单上没拍到返现，但工行返利短信已经告诉过返了多少，就用短信的
     const actual = addUp(rowsGot, fx) ?? tx.rebate?.amount ?? null;
-    // 说"这家不在活动范围"时指的是哪个活动：只返了一部分的，是还没返的那几个；否则是这笔算进的全部
     const left = rowsGot.length > 0 ? (open.get(tx.id) ?? []) : [];
-    const keys =
-      left.length > 0 ? left.map((l) => l.key) : (info?.counted ?? []);
-    const campaignTitle = keys.length
-      ? keys.map(titleOf).join("、")
-      : undefined;
     let result: ReconcileItem["result"] = "match";
     let note: string;
     let reasons: ShortfallReason[] | undefined;
+    let missing: { key: string; amount: Money }[] = [];
+    let scope: string[] = [];
     if (expected && actual && rebateFits(expected, actual, fx))
       note = "返现到账，和预计一致";
     else if (expected && (!actual || cny(actual, fx) < expected.amount)) {
       // 返少了：没到、只到了一部分、或者金额少了。代码查可能的原因（reasons.ts）
       result = "mismatch";
-      const missing = left.length > 0 ? left : (info?.expectedLines ?? []);
+      missing = left.length > 0 ? left : (info?.expectedLines ?? []);
+      // 选"不在活动范围"能排除的：还差的活动里，按商户类别或点名商户认的（"境外笔笔 1%"这种不限商户的，排除了也没道理）
+      scope = missing
+        .map((l) => l.key.split(":")[0])
+        .filter((id) => {
+          const c = campaigns.find((x) => x.id === id);
+          return c && c.merchants.include !== "不限";
+        });
       reasons = shortfallReasons({
         tx,
         missing,
@@ -245,7 +254,8 @@ export function reconcileStatement(input: ReconcileInput): ReconcileReport {
         head +
         (reasons.length === 0
           ? "查不出是额度、到账期还是报名的事；可以等下次账单再看，一直不到就可能是银行没把这家算进活动范围。"
-          : `最可能：${reasons[0].text}。` +
+          : // 只有到账期、额度这两种有实打实的依据，才说"最可能"；资金池、报名、类别只是"可能"
+            `${STRONG.includes(reasons[0].kind) ? "最可能" : "可能是"}：${reasons[0].text}。` +
             (reasons[1] ? `也可能：${reasons[1].text}。` : ""));
     } else if (expected && actual) {
       result = "mismatch";
@@ -266,8 +276,16 @@ export function reconcileStatement(input: ReconcileInput): ReconcileReport {
         (i === undefined
           ? "这笔消费在更早的账单里，返现在这几张截图里。"
           : "") + note,
-      ...(campaignTitle ? { campaignTitle } : {}),
-      ...(reasons ? { reasons } : {}),
+      // 选"不在活动范围"时说的是哪几个活动；没有能排除的就写这笔算进的活动
+      ...(scope.length || info?.counted?.length
+        ? {
+            campaignTitle: (scope.length ? scope : info!.counted!)
+              .map(titleOf)
+              .join("、"),
+          }
+        : {}),
+      ...(reasons ? { reasons, missingLines: missing } : {}),
+      ...(scope.length ? { scopeCampaignIds: [...new Set(scope)] } : {}),
     });
   }
 
@@ -281,6 +299,7 @@ export function reconcileStatement(input: ReconcileInput): ReconcileReport {
       expectedCashback: null,
       actualCashback: null,
       result: "missing_record",
+      rowKind: row.type === "refund" ? "refund" : "purchase",
       note:
         row.type === "refund"
           ? "账单里有一笔退款，交易记录里没有。"

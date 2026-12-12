@@ -66,7 +66,9 @@ export type CashbackKind =
   "expected" | "received" | "missed" | "mismatch" | "none" | "unknown";
 
 // chat：用户在对话里说"刚刚刷了"、当天又没找到这笔的记账时，先替他记下，等 Apple Pay 或短信对上（M4 第 5 小步）
-export type TransactionSource = "apple_pay" | "sms" | "manual" | "chat";
+// statement：核对账单时，账单上有、记录里漏了的那笔，用户选"补进交易记录"（M5 第 5 小步）
+export type TransactionSource =
+  "apple_pay" | "sms" | "manual" | "chat" | "statement";
 export type TransactionStatus = "pending" | "confirmed" | "reconciled";
 
 // 交易页上的一笔交易（示例数据已脱敏，只有卡片名称，没有卡号）。
@@ -134,14 +136,36 @@ export interface ReconcileItem {
   campaignTitle?: string; // 这笔算在哪个活动里（返现对不上、选"不在活动范围"时用）
   // 返现比预计少（没到或只到一部分）时才有：可能的原因，最可能的排第一；一条都查不出来就是空的
   reasons?: ShortfallReason[];
+  // 返现比预计少时：还差的那几个活动（usageKey、预计返多少）。选"这笔不返"时这几个按 0 算（M5 第 5 小步）
+  missingLines?: { key: string; amount: Money }[];
+  // 其中按商户类别或点名商户认的活动：选"不在活动范围"时排除的就是这几个；没有就不给这个选项
+  scopeCampaignIds?: string[];
+  rowKind?: "purchase" | "refund"; // 漏记的那行是消费还是退款：补记时用
 }
 
 // 一次核对报告：截图识别出的字段 + 匹配结果。截图本身不保存
 export interface ReconcileReport {
+  id?: string; // 存进数据库的那一份的 id（M5 第 5 小步）；示例报告没有，确认时就不改记录
   cardId: string;
   period: string; // 账单月份，如 2026-11；真实核对是截图里最早到最晚的日期
   campaignTitle?: string; // 示例报告用：整份报告都是一个活动
   items: ReconcileItem[];
   totals?: { expected: Money; actual: Money }; // 预计、实际返现合计（人民币，服务器换算好；示例报告没有，前端自己加）
   extras?: string[]; // 不用确认、只说一声的：没配上消费的返现、没算的还款手续费、没读出来的截图
+}
+
+// 存下来的一次核对（M5 第 5 小步，项目主人定 2026-12-09：存一份）。只有报告里的字段，截图不存。
+// 用处：确认时服务器按存的报告改记录（网页改不了报告内容）；删掉的那笔在报告里还有日期、商户、金额，删错了能照着补；
+// 第 6 小步提醒"该核对了"要知道上次是哪天
+export interface Reconciliation {
+  id: string;
+  userId: string;
+  cardId: string;
+  createdAt: string; // ISO
+  report: ReconcileReport;
+  applied?: {
+    at: string;
+    decisions: Record<string, ReconcileDecision>;
+    lines: string[]; // 改了什么，一条一句话（完成页显示的就是这些）
+  };
 }

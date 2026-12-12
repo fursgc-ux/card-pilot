@@ -317,7 +317,11 @@ async function ingestRebate(
     tail: parsed.tail,
   };
   // 每笔预计返多少：和交易页同一套算法（按规则、按顺序算到这笔为止的额度）
-  const { perTxn } = computeProgress({ ...deps.progress, transactions: all });
+  const { perTxn } = computeProgress({
+    ...deps.progress,
+    transactions: all,
+    excluded: await deps.store.exclusions(deps.userId),
+  });
   const expectedOf = (tx: Transaction) => perTxn[tx.id]?.expected;
   const target = pickRebateTarget(
     rebateCandidates(all, cardId, date),

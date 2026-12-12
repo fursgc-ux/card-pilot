@@ -2,13 +2,13 @@ import Link from "next/link";
 import SectionTitle from "@/components/SectionTitle";
 
 interface Props {
-  lines: string[]; // 用户确认了什么，由 lib/reconcile.ts 算出
+  lines: string[]; // 改了什么，一条一句话（真核对由服务器交回，示例账单由 lib/reconcile.ts 算）
+  applied: boolean; // 真的改进了交易记录（示例账单不改）
   onRestart: () => void;
 }
 
-// 第四步：核对完成，告诉用户确认了什么。
-// M5 第 4 小步只出报告：确认的结果还没写回交易记录（补记、删除、记住"这家不在活动范围"是第 5 小步），这里照实说
-export default function DoneStep({ lines, onRestart }: Props) {
+// 第四步：核对完成，告诉用户改了什么（M5 第 5 小步起真的写进记录；示例账单照实说没改）
+export default function DoneStep({ lines, applied, onRestart }: Props) {
   return (
     <>
       <section className="surface p-6 text-center">
@@ -22,7 +22,7 @@ export default function DoneStep({ lines, onRestart }: Props) {
       </section>
 
       <section>
-        <SectionTitle title="你确认的结果" />
+        <SectionTitle title={applied ? "改了这些" : "你确认的结果"} />
         <ul className="surface divide-y divide-slate-100 px-4">
           {lines.map((line) => (
             <li key={line} className="flex gap-3 py-3.5 text-sm text-slate-700">
@@ -31,7 +31,7 @@ export default function DoneStep({ lines, onRestart }: Props) {
             </li>
           ))}
         </ul>
-        <p className="mt-2.5 px-1 text-xs text-slate-400">这一版只出核对报告，上面这些还没改进交易记录</p>
+        {!applied && <p className="mt-2.5 px-1 text-xs text-slate-400">这是示例账单，没有改你的交易记录</p>}
       </section>
 
       <div className="space-y-2">

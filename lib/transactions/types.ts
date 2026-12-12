@@ -23,6 +23,18 @@ export interface Rebate {
   tail: string;
 }
 
+// 和账单核对过（M5 第 5 小步）：账单上实际返了多少，用户确认的是哪种情况。
+// match 和账单一致 / not_yet 返现还没到、下次核对再看 / accept 这笔就是不返（额度满了、资金池用完、报名前刷的）/
+// out_of_scope 这家不在活动范围（另外记一条排除，以后推荐不算）/ ignore 返多了或预计外返了，知道了
+export interface StatementCheck {
+  at: string; // 什么时候确认的（ISO）
+  reportId: string; // 哪一次核对
+  cashback: Money | null; // 账单上实际返的；没看到是 null
+  outcome: "match" | "not_yet" | "accept" | "out_of_scope" | "ignore";
+  dropped?: string[]; // 选"这笔不返"时，银行没返的那几个活动（usageKey）：算进度时这笔的这几个活动按 0 算
+  why?: string; // 这笔不返的原因，给交易页说明用（"额度满了"）
+}
+
 export interface TransactionEvent {
   at: string; // 服务器时间，ISO
   what: string; // 发生了什么，一句话（"Apple Pay 快捷指令记入"）
@@ -54,6 +66,7 @@ export interface Transaction {
   // 商户名后来变了（短信先到、Apple Pay 后到会换成 Apple Pay 的名字），就重新判断。null 表示模型也说不准
   categoryGuess?: { merchant: string; category: MerchantCategory | null };
   rebate?: Rebate; // 这笔消费实际返了多少（工行返利短信，M5 第 2 小步）
+  checked?: StatementCheck; // 和账单核对过、用户确认了什么（M5 第 5 小步）
   status: TransactionStatus;
   history: TransactionEvent[]; // 状态什么时候、因为什么变的（出错时能查）
 }

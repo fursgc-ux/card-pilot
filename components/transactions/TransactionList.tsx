@@ -17,6 +17,7 @@ const SOURCE_LABEL: Record<TransactionSource, string> = {
   sms: "短信",
   manual: "手动",
   chat: "对话",
+  statement: "账单补记",
 };
 
 // 一笔交易的三种状态：自动记下（待确认）→ 短信对上金额（已确认）→ 账单核对过（已核对）

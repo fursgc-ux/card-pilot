@@ -1,6 +1,6 @@
 // 核对账单：POST /api/reconcile（M5 第 4 小步）。表单里带 cardId 和 1–5 张账单截图，交回核对报告。
 // 截图交给 DeepSeek 读（2026-12-09 评测选定，lib/statement/read.ts），读完就丢，不存。
-// 这一步只出报告，不改交易记录；用户确认后改记录是第 5 小步。
+// 报告存一份（第 5 小步），用户确认后由 /api/reconcile/apply 按这份改记录。
 
 import { apiDenied } from "@/lib/access";
 import { campaigns } from "@/lib/cards";
@@ -30,5 +30,6 @@ export async function POST(request: Request) {
     progress: ownerProgressContext(today, await fxFor(today)),
     campaigns,
     now: new Date(),
+    newId: () => crypto.randomUUID(),
   });
 }
