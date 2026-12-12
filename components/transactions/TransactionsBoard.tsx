@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { ReconcileReminder } from "@/lib/statement/remind";
 import type { CampaignProgress, TransactionRecord } from "@/lib/types";
 import ManualEntryForm, { type ManualValues } from "./ManualEntryForm";
 import ProgressCard from "./ProgressCard";
+import ReconcileReminders from "./ReconcileReminders";
 import TransactionList from "./TransactionList";
 import SectionTitle from "@/components/SectionTitle";
 
@@ -20,6 +22,7 @@ type Loaded = {
   progress: CampaignProgress[];
   progressToday: string;
   demo: boolean;
+  reminders?: ReconcileReminder[]; // 该核对账单的提醒（M5 第 6 小步）
 };
 
 async function fetchTransactions(): Promise<Loaded> {
@@ -106,6 +109,8 @@ export default function TransactionsBoard({ myCardIds, today }: Props) {
 
   return (
     <>
+      <ReconcileReminders items={loaded?.reminders ?? []} />
+
       <section>
         <SectionTitle title="活动进度" count={enrolled.length} />
         {!loaded ? (

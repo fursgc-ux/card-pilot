@@ -1,6 +1,10 @@
 // 交易页用到的几件事（M4 第 2 小步）：列出记录、给认不出的卡选卡、手动补录。
 // 和存储无关：传进来哪个存储就用哪个，测试用内存存储，本机用文件，第 6 小步换 Supabase。
 
+import {
+  reconcileReminders,
+  type ReconcileReminder,
+} from "../statement/remind";
 import type { MerchantExclusion } from "../recommend/exclusion";
 import {
   MOCK_TODAY,
@@ -59,6 +63,7 @@ export interface PageData {
   progress: CampaignProgress[];
   progressToday: string; // 进度卡片按哪天算"还剩几天"
   demo: boolean;
+  reminders: ReconcileReminder[]; // 该核对账单的提醒（M5 第 6 小步）；示例数据不提醒
 }
 
 export type ProgressContext = Omit<ProgressInput, "transactions">;
@@ -80,6 +85,7 @@ export async function listForPage(
       progress: demoProgress,
       progressToday: MOCK_TODAY,
       demo: true,
+      reminders: [],
     };
   const { perTxn, progress } = computeProgress({
     ...ctx,
@@ -93,8 +99,44 @@ export async function listForPage(
     progress,
     progressToday: ctx.today,
     demo: false,
+    reminders: reconcileReminders({
+      cards: userCardsOf(ctx),
+      transactions: real,
+      perTxn,
+      lastReconciled: store ? await store.lastReconciled(userId) : {},
+      today: ctx.today,
+      now,
+    }),
   };
 }
+
+// 首页那一条提醒用（M5 第 6 小步）：和交易页同一套，交易页顶部显示全部，首页只显示第一条
+export async function remindersFor(
+  store: TransactionStore | null,
+  userId: string,
+  ctx: ProgressContext,
+  now: Date,
+): Promise<ReconcileReminder[]> {
+  if (!store) return [];
+  const [{ transactions, excluded }, lastReconciled] = await Promise.all([
+    loadUserData(store, userId),
+    store.lastReconciled(userId),
+  ]);
+  const real = transactions.filter((t) => !waitingClaim(t, now));
+  if (!real.length) return [];
+  const { perTxn } = computeProgress({ ...ctx, transactions: real, excluded });
+  return reconcileReminders({
+    cards: userCardsOf(ctx),
+    transactions: real,
+    perTxn,
+    lastReconciled,
+    today: ctx.today,
+    now,
+  });
+}
+
+const userCardsOf = (ctx: ProgressContext) =>
+  ctx.library.cards.filter((c) => ctx.cardIds.includes(c.id));
 
 // 规则引擎和对话里"查进度"要用的已用额度：从真实记录算；没有记录（或线上还没接数据库）就按都没用算
 export async function usageFor(

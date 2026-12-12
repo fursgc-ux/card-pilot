@@ -1,4 +1,5 @@
 import ChatAssistant from "@/components/ChatAssistant";
+import HomeReminder from "@/components/HomeReminder";
 import PageHeader from "@/components/PageHeader";
 import WalletSection from "@/components/WalletSection";
 import { examplePrompts, frequentMerchants, overview } from "@/data/mock/home";
@@ -15,6 +16,8 @@ export default function HomePage() {
         defaultActiveCardId={defaultActiveCardId}
         expectedCashback={overview.expectedCashback}
       />
+      {/* 该核对账单的提醒，有才显示（M5 第 6 小步） */}
+      <HomeReminder />
       <ChatAssistant
         examplePrompts={examplePrompts}
         frequentMerchants={frequentMerchants}

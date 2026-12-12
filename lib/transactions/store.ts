@@ -22,6 +22,16 @@ export interface TransactionStore {
   reconciliation(userId: string, id: string): Promise<Reconciliation | null>;
   exclusions(userId: string): Promise<MerchantExclusion[]>;
   addExclusions(userId: string, list: MerchantExclusion[]): Promise<void>; // 同一家店同一个活动只留一条
+  lastReconciled(userId: string): Promise<Record<string, string>>; // 每张卡上次确认核对的时间（第 6 小步提醒用）
+}
+
+// 每张卡最近一次确认过的核对时间（只上传、没确认的不算）
+export function latestApplied(list: Reconciliation[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  for (const r of list)
+    if (r.applied && (!out[r.cardId] || r.applied.at > out[r.cardId]))
+      out[r.cardId] = r.applied.at;
+  return out;
 }
 
 // 同一家店同一个活动只留一条，后来的盖掉先来的
@@ -118,6 +128,12 @@ export class FileTransactionStore implements TransactionStore {
     return this.read().exclusions?.[userId] ?? [];
   }
 
+  async lastReconciled(userId: string) {
+    return latestApplied(
+      (this.read().reconciliations ?? []).filter((r) => r.userId === userId),
+    );
+  }
+
   async addExclusions(userId: string, list: MerchantExclusion[]) {
     const data = this.read();
     data.exclusions = {
@@ -170,6 +186,11 @@ export class MemoryTransactionStore implements TransactionStore {
   }
   async addExclusions(userId: string, list: MerchantExclusion[]) {
     this.excluded[userId] = mergeExclusions(this.excluded[userId] ?? [], list);
+  }
+  async lastReconciled(userId: string) {
+    return latestApplied(
+      this.reconciliations.filter((r) => r.userId === userId),
+    );
   }
 }
 

@@ -131,6 +131,26 @@ export class SupabaseTransactionStore implements TransactionStore {
     }));
   }
 
+  // 每张卡最近一次确认过的核对时间：按确认时间从新到旧，每张卡取第一条
+  async lastReconciled(userId: string) {
+    const rows = check(
+      await this.db
+        .from("reconciliations")
+        .select("card_id, applied_at")
+        .eq("user_id", userId)
+        .not("applied_at", "is", null)
+        .order("applied_at", { ascending: false })
+        .limit(200),
+    );
+    const out: Record<string, string> = {};
+    for (const r of rows ?? []) {
+      const cardId = r.card_id as string;
+      if (!out[cardId])
+        out[cardId] = new Date(r.applied_at as string).toISOString();
+    }
+    return out;
+  }
+
   async addExclusions(userId: string, list: MerchantExclusion[]) {
     if (list.length === 0) return;
     check(

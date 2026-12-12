@@ -1,5 +1,6 @@
 "use client";
 
+import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toJpeg } from "@/lib/image";
 import { defaultDecisions, outcomeLines } from "@/lib/reconcile";
@@ -24,7 +25,11 @@ const SAMPLE_STEP_MS = 700;
 // 点"确认"后交给 /api/reconcile/apply 按存的那份改记录（第 5 小步）
 export default function ReconcileFlow({ sample, myCardIds }: Props) {
   const [stage, setStage] = useState<Stage>("upload");
-  const [cardId, setCardId] = useState<string | null>(myCardIds.length === 1 ? myCardIds[0] : null);
+  // 从"该核对了"提醒点进来时网址带着 ?card=卡 id：那张卡直接选好（M5 第 6 小步）
+  const preset = useSearchParams().get("card");
+  const [cardId, setCardId] = useState<string | null>(() =>
+    preset && myCardIds.includes(preset) ? preset : myCardIds.length === 1 ? myCardIds[0] : null,
+  );
   const [report, setReport] = useState<ReconcileReport>(sample);
   const [sourceLabel, setSourceLabel] = useState("");
   const [step, setStep] = useState(0);
