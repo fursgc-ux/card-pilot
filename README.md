@@ -1,31 +1,65 @@
 <div align="center">
-
-# Card Pilot
-
-**境外刷国内信用卡，付款前问一句：这笔刷哪张最省。**
-
-为持有中国大陆信用卡、在境外消费的用户设计的信用卡优惠决策助手
-
-![Next.js](https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs)
-![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
-![DeepSeek](https://img.shields.io/badge/LLM-DeepSeek-4D6BFE)
-![Supabase](https://img.shields.io/badge/DB-Supabase-3FCF8E?logo=supabase&logoColor=white)
-![Vercel](https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel)
-![Tests](https://img.shields.io/badge/tests-passing-brightgreen)
-
+  <img src="docs/images/logo.svg" width="96" alt="Card Pilot"/>
+  <h1>Card Pilot</h1>
+  <p><b>境外刷国内信用卡，付款前问一句：这笔刷哪张最省。</b></p>
+  <p>为持有中国大陆信用卡、在境外消费的用户设计的信用卡优惠决策助手</p>
+  <p>
+    <img src="https://img.shields.io/badge/Next.js-16-000000?logo=nextdotjs" alt="Next.js"/>
+    <img src="https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white" alt="TypeScript"/>
+    <img src="https://img.shields.io/badge/LLM-DeepSeek-4D6BFE" alt="DeepSeek"/>
+    <img src="https://img.shields.io/badge/DB-Supabase-3FCF8E?logo=supabase&logoColor=white" alt="Supabase"/>
+    <img src="https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel" alt="Vercel"/>
+    <img src="https://img.shields.io/badge/tests-passing-brightgreen" alt="Tests"/>
+  </p>
 </div>
+
+## 界面一览
+
+### 付款前：问一句，就知道刷哪张
 
 <table>
   <tr>
-    <td align="center"><img src="docs/images/home.png" width="180" alt="首页"/><br/><sub><b>首页</b><br/>本月省了多少、该核对的提醒</sub></td>
-    <td align="center"><img src="docs/images/chat.png" width="180" alt="问刷哪张"/><br/><sub><b>问刷哪张</b><br/>代码算好的推荐卡片</sub></td>
-    <td align="center"><img src="docs/images/transactions.png" width="180" alt="交易与活动进度"/><br/><sub><b>交易与进度</b><br/>自动记账、每个活动还剩多少</sub></td>
-    <td align="center"><img src="docs/images/reconcile.png" width="180" alt="核对账单"/><br/><sub><b>核对账单</b><br/>逐笔对返现，查少返的原因</sub></td>
-    <td align="center"><img src="docs/images/cards.png" width="180" alt="卡包"/><br/><sub><b>卡包</b><br/>只填卡片名称，不要卡号</sub></td>
+    <td align="center" width="33%">
+      <img src="docs/images/home.png" width="250" alt="首页"/><br/>
+      <b>首页</b><br/>
+      <sub>本月省了多少，哪张卡该核对了</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/chat.png" width="250" alt="日常消费"/><br/>
+      <b>日常消费</b><br/>
+      <sub>说出商户和金额，给出最省的卡</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/big-purchase.png" width="250" alt="大额消费"/><br/>
+      <b>大额消费</b><br/>
+      <sub>推荐用卡，附下单前检查清单</sub>
+    </td>
   </tr>
 </table>
 
-<p align="center"><sub>截图里的交易、卡片和金额都是示例数据。</sub></p>
+### 付款后：自动记账，返现到没到一看便知
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <img src="docs/images/transactions.png" width="250" alt="交易与进度"/><br/>
+      <b>交易与进度</b><br/>
+      <sub>自动记账，每个活动还剩多少额度</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/reconcile.png" width="250" alt="核对账单"/><br/>
+      <b>核对账单</b><br/>
+      <sub>逐笔比对返现，排查少返原因</sub>
+    </td>
+    <td align="center" width="33%">
+      <img src="docs/images/cards.png" width="250" alt="卡包"/><br/>
+      <b>卡包</b><br/>
+      <sub>每个活动标明来源和核实日期</sub>
+    </td>
+  </tr>
+</table>
+
+<p align="center"><sub>截图中的卡片、交易和金额均为示例数据</sub></p>
 
 ## 为什么做 Card Pilot
 
