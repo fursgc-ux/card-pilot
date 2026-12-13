@@ -31,13 +31,20 @@ export function blockedBy(
   });
 }
 
-// 要提醒用户的事：没报名、额度用完、商户可能不在范围、报名要求没确认、入账方式没确认
+// 要提醒用户的事：没报名、额度用完、商户可能不在范围、报名要求没确认、按"已报名"算的、入账方式没确认
 function notesFor(option: CardOption, library: Library): string[] {
   const notes: string[] = [];
   for (const line of option.rewards) {
     if (line.needEnroll === "未确认")
       notes.push(`"${line.title}"要不要报名还没确认，建议先在 App 里看一眼`);
   }
+  // 要报名的活动算进来了，是因为用户在卡包里标了"已报名"；照实说清楚（M6 模拟演示：
+  // 能讲明白推荐理由的人，付款前还是卡在"我到底报没报"，项目主人定 2026-12-12 先加这一行）
+  const enrolled = option.rewards.filter((line) => line.needEnroll === "需要");
+  if (enrolled.length)
+    notes.push(
+      `算进了你在卡包里标为"已报名"的${enrolled.map((l) => `"${l.title}"`).join("、")}；拿不准就先在银行 App 确认一下`,
+    );
   for (const line of option.others) {
     if (line.status === "未报名") {
       const blocker = blockedBy(line, option, library);
