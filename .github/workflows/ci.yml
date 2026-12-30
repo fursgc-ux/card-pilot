@@ -1,0 +1,39 @@
+# 每次推送和合并请求都自动跑：单元测试、类型检查、代码规范、卡库数据检查。
+# 不需要任何密钥：测试不调用大模型，也不连数据库。
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: 安装依赖
+        run: npm ci
+
+      - name: 单元测试
+        run: npm test
+
+      - name: 类型检查
+        run: |
+          npx next typegen
+          npx tsc --noEmit
+
+      - name: 代码规范
+        run: npm run lint
+
+      - name: 卡库数据检查
+        run: npm run check:cards

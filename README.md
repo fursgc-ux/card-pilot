@@ -9,7 +9,8 @@
     <img src="https://img.shields.io/badge/LLM-DeepSeek-4D6BFE" alt="DeepSeek"/>
     <img src="https://img.shields.io/badge/DB-Supabase-3FCF8E?logo=supabase&logoColor=white" alt="Supabase"/>
     <img src="https://img.shields.io/badge/Deploy-Vercel-000000?logo=vercel" alt="Vercel"/>
-    <img src="https://img.shields.io/badge/tests-passing-brightgreen" alt="Tests"/>
+    <a href="https://github.com/fursgc-ux/card-pilot/actions/workflows/ci.yml"><img src="https://github.com/fursgc-ux/card-pilot/actions/workflows/ci.yml/badge.svg" alt="CI"/></a>
+    <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue" alt="MIT License"/></a>
   </p>
 </div>
 
@@ -139,7 +140,7 @@ flowchart LR
 - **先定门槛，再比成本**：比如账单截图识别，金额和类型必须全对才算过线；几家模型都过线时，选最便宜、最快的那家。
 - **连跑多遍看稳定性**：同一套题连跑几遍，每一遍都要过，不只看一次的结果。
 - **上线前用真模型走完整条链路**：比如账单核对，从读截图、逐笔匹配到确认写回，用示例记录在内存里完整跑一遍。
-- **单元测试兜底**：规则引擎、记账合并、账单匹配、原因诊断、写回记录、提醒都有单元测试；每次提交前还要跑一遍构建检查。
+- **单元测试兜底**：规则引擎、记账合并、账单匹配、原因诊断、写回记录、提醒都有单元测试；每次推送由 GitHub Actions 自动跑单元测试、类型检查、代码规范和卡库数据检查。
 
 ## 快速开始
 
@@ -175,6 +176,7 @@ lib/
 data/cards/       卡库和活动规则（JSON，带来源和核实日期）
 evals/            评测集
 docs/             PRD、开发进度、评测报告、调研
+.github/          自动测试（GitHub Actions）
 ```
 
 ## 在 AI 应用端使用（MCP）
@@ -189,8 +191,9 @@ Card Pilot 的计算能力做成了一个 MCP 服务。Claude 桌面版等支持
 
 网址：`https://card-pilot-ten.vercel.app/api/mcp`
 
+- **演示日期**：线上把"今天"固定在 2026-12-12（环境变量 `NEXT_PUBLIC_DEMO_TODAY`），卡库里的示例活动都在 2026-12-31 到期，固定日期后仍能完整演示。
 - **不带口令**：一位示例用户的三张卡和报名状态（`data/mock/cards.ts`），额度按都没用算。谁都能连，结果末尾标着"演示数据"。
-- **带 `Authorization: Bearer <MCP 口令>`**：项目主人自己的账户，已用额度从线上的交易记录算，结果末尾标着"真实账户"。口令不对直接拒绝（401），不会退回示例数据。MCP 口令（`CARD_PILOT_MCP_TOKEN`）和记账口令分开，只能读、不能写。
+- **带 `Authorization: Bearer <MCP 口令>`**：作者自己的账户，已用额度从线上的交易记录算，结果末尾标着"真实账户"。口令不对直接拒绝（401），不会退回示例数据。MCP 口令（`CARD_PILOT_MCP_TOKEN`）和记账口令分开，只能读、不能写。
 
 在 Claude 网页版或桌面版里加：Customize → Connectors → Add custom connector，填上面的网址，Authentication 选 No sign-in。要用真实数据，在 Request headers 里加 `authorization`，值填 `Bearer ` 加口令（这一栏还在测试，不是每个账号都有）。
 
@@ -246,8 +249,8 @@ claude mcp add --transport http card-pilot https://card-pilot-ten.vercel.app/api
 
 > 以下两轮都是 **AI 模拟**的用户研究，人物和回答都不是真实数据，只用来检查访谈设计、提前发现问题。产品的真实效果需要真人数据另外验证。
 
-- **20 目标用户访谈**（[分析](docs/访谈分析-模拟20人.md)）：访谈前先定好判断标准。整体看三个假设都不成立；按"在用几张国内卡"分群后，多卡用户的需求很强，因此把目标人群收窄到"多卡 + 参加返现活动"的用户。
-- **5 用户使用演示**（[提纲](docs/试用演示提纲.md)、[反馈](docs/试用反馈-模拟.md)）：能讲清推荐理由的人，付款前仍卡在"我到底报没报名"。据此在推荐卡片上加了一行说明：算进去的活动是按你在卡包里标的"已报名"算的。
+- **20 位目标用户访谈**（[分析](docs/访谈分析-模拟20人.md)）：访谈前先定好判断标准。整体看三个假设都不成立；按"在用几张国内卡"分群后，多卡用户的需求很强，因此把目标人群收窄到"多卡 + 参加返现活动"的用户。
+- **5 位用户使用演示**（[提纲](docs/试用演示提纲.md)、[反馈](docs/试用反馈-模拟.md)）：能讲清推荐理由的人，付款前仍卡在"我到底报没报名"。据此在推荐卡片上加了一行说明：算进去的活动是按你在卡包里标的"已报名"算的。
 
 ## 文档
 
@@ -262,3 +265,7 @@ claude mcp add --transport http card-pilot https://card-pilot-ten.vercel.app/api
 ## 免责声明
 
 本项目的推荐结果仅供参考，不构成任何金融建议。活动规则以发卡行官方公布为准。本项目与文中提到的任何银行、商户均无关联。
+
+## 许可证
+
+[MIT](LICENSE)

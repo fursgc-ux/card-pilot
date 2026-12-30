@@ -1,5 +1,5 @@
 # 依赖
-node_modules/
+node_modules
 .pnp
 .pnp.*
 
@@ -15,6 +15,9 @@ build/
 
 # 私有数据：真实交易、短信、账单截图只放本地
 data/private/
+# 本地笔记，不提交
+notes/
+CLAUDE.local.md
 uploads/
 *.local.json
 

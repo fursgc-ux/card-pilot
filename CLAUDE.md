@@ -20,8 +20,8 @@ Card Pilot：境外信用卡消费优惠决策助手。帮在境外用 Apple Pay
 | 页面和接口 | Next.js（App Router）+ TypeScript |
 | 样式 | Tailwind CSS，手机优先 |
 | 卡库数据 | `data/cards/` 下的 JSON 文件，随仓库版本管理 |
-| 交易和进度数据 | Supabase（第二阶段接入） |
-| 大模型 | Vercel AI SDK + DeepSeek；截图识别用 DeepSeek 视觉模型（实验版，需备选） |
+| 交易和进度数据 | Supabase |
+| 大模型 | Vercel AI SDK + DeepSeek；账单截图识别用 DeepSeek 视觉模型 |
 | 部署 | Vercel |
 
 ## 4. 核心设计原则
@@ -31,7 +31,7 @@ Card Pilot：境外信用卡消费优惠决策助手。帮在境外用 Apple Pay
 3. **推荐要给理由。** 说清楚为什么选这张卡，以及要注意什么（需要报名、快封顶、商户可能不在活动范围）。
 4. **先 Mock 再接真数据。** 新页面先用假数据把交互跑通，再接后端和模型。
 
-## 5. 红线（隐私与安全，仓库将来会公开）
+## 5. 红线（隐私与安全，仓库是公开的）
 
 - **密钥绝不进仓库**：API 密钥只放 `.env.local` 和部署平台的环境变量；需要示例时写进 `.env.example`，只放变量名。AI 工具不读取、不打印 `.env.local` 的内容（`.claude/settings.json` 已禁止读取）；要确认密钥填没填，只检查有没有这一行。
 - **不收集完整卡号**：任何地方都不出现卡号输入框；只用卡片名称或尾号。
@@ -51,6 +51,7 @@ data/mock/      Mock 阶段的假数据
 data/private/   真实数据（不提交）
 docs/           PRD、调研、评测集说明
 evals/          评测集与 bad case
+.github/        自动测试（GitHub Actions）
 ```
 
 ## 7. 代码与提交规范

@@ -72,7 +72,7 @@ export type TransactionSource =
 export type TransactionStatus = "pending" | "confirmed" | "reconciled";
 
 // 交易页上的一笔交易（示例数据已脱敏，只有卡片名称，没有卡号）。
-// 真实记录存在 lib/transactions/ 的 Transaction 里，页面用的是从它换出来的这一份（lib/transactions/view.ts）
+// 真实记录存在 lib/transactions/ 的 Transaction 里，页面用的是从它换出来的这一份（lib/transactions/service.ts）
 export interface TransactionRecord {
   id: string;
   date: string;
